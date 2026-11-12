@@ -1,0 +1,38 @@
+# Private files: never push (see rules/AGENTS.md section 8)
+rules/
+AGENTS.md
+CLAUDE.md
+.claude/
+jml-mcp-private-notes.md
+jml-mcp-brief.md
+docs/BRIEF.md
+private/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Rust (later stage)
+target/
+*.pyd
+*.so
+
+# Local data and IDE
+*.db
+*.sqlite
+.idea/
+.vscode/
