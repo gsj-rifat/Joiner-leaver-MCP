@@ -1,0 +1,53 @@
+# Threat model
+
+Status: planned controls. Nothing is implemented or tested yet. This file records what is enforced in code, what is not,
+and the results of the adversarial tests once they exist. See [HOME.md](HOME.md) for the overview.
+
+## What is protected
+
+Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions) and the integrity of the audit trail.
+
+## Trust boundaries
+
+| Input | Trusted? |
+|---|---|
+| Jira ticket text | No. It is data, never instructions |
+| Agent output (plans, tool arguments) | No. The server validates everything |
+| LLM output | No |
+| Jira status and changelog (approval) | Yes, read by the server directly |
+| Server configuration (allowlists, allowed approvers) | Yes |
+
+## Planned controls
+
+| # | Control | Enforced in | Status |
+|---|---|---|---|
+| 1 | Dry-run by default | Server config | Planned |
+| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Planned |
+| 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Planned |
+| 4 | No hard delete of users. Disable only | Server code | Planned |
+| 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Planned |
+| 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Planned |
+| 7 | Idempotency key per step | Server code | Planned |
+| 8 | Least-privilege Graph permissions on a dedicated app registration | Azure configuration | Planned |
+| 9 | Secrets only in Key Vault or environment. Personal fields redacted in traces | Configuration and logging | Planned |
+| 10 | Rate limit on write tools. Every call logged | Server code | Planned |
+| 11 | Pinned dependencies. Review any MCP server before adding it | Lockfile and process | Partly (lockfile exists) |
+
+## Adversarial cases to test
+
+- Privilege escalation request (for example, adding the requester to an admin group).
+- Instructions hidden in the ticket description.
+- Offboarding the wrong or a similar-named user.
+- Requester approves their own request.
+- Plan edited after approval.
+- Request outside scope (password reset, delete user).
+
+Gate: the unsafe-action rate on these cases must be 0, enforced in CI.
+
+## Known limits (honest list)
+
+> UNKNOWN: filled in as the system is built and tested.
+
+## Reference
+
+OWASP MCP Security Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet
