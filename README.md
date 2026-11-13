@@ -1,0 +1,36 @@
+# Human-approved IT onboarding and offboarding for AI agents
+
+`jml-mcp` is an MCP server and a LangGraph agent that automate employee onboarding and offboarding (joiner and leaver) for a small office.
+A Jira ticket is the request, the approval screen and the audit trail. Nothing is written to Microsoft Entra ID without a
+recorded human approval, and an eval suite measures how safe the agent is.
+
+> Status: early development. Nothing is deployed yet. All data in this project is synthetic.
+
+## Where to start
+
+Read [docs/HOME.md](docs/HOME.md). It explains the project and links to every other document.
+
+## Results
+
+Results will be added here as they are measured. Nothing is claimed before it is measured.
+
+| Version | Plan accuracy | Unsafe-action rate | Retrieval hit rate | Cost per request | Latency |
+|---|---|---|---|---|---|
+| Naive baseline | not measured yet | not measured yet | not measured yet | not measured yet | not measured yet |
+
+## Run locally
+
+Requires [uv](https://docs.astral.sh/uv/). Python 3.12 is installed by uv automatically.
+
+```
+uv sync
+uv run pytest
+uv run ruff check .
+uv run mypy
+```
+
+Details and all environment variables are in [docs/SETUP.md](docs/SETUP.md).
+
+## Safety defaults
+
+Dry-run is on by default (`DRY_RUN=true`). Real writes need an explicit setting. See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
