@@ -34,3 +34,13 @@ Details and all environment variables are in [docs/SETUP.md](docs/SETUP.md).
 ## Safety defaults
 
 Dry-run is on by default (`DRY_RUN=true`). Real writes need an explicit setting. See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Disclaimer
+
+Not affiliated with or endorsed by Microsoft or Atlassian. Microsoft, Entra and Jira are trademarks of their respective owners.
+All example data in this project is synthetic.
