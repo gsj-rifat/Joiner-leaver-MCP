@@ -1,0 +1,38 @@
+from typing import Any
+
+import pytest
+
+from jml_mcp.core.entities.plan import Plan, Risk, Step, StepKind
+from jml_mcp.core.entities.request import RequestType
+
+from .factories import CREATED_AT, USER, PlanFactory, StepFactory
+
+
+@pytest.fixture
+def make_step() -> StepFactory:
+    def _make(step_id: str = "s1", kind: StepKind = StepKind.CREATE_USER, **overrides: Any) -> Step:
+        fields: dict[str, Any] = {
+            "id": step_id,
+            "kind": kind,
+            "target": USER,
+            "reversible": True,
+            "risk": Risk.LOW,
+        }
+        return Step(**(fields | overrides))
+
+    return _make
+
+
+@pytest.fixture
+def make_plan(make_step: StepFactory) -> PlanFactory:
+    def _make(steps: tuple[Step, ...] | None = None, **overrides: Any) -> Plan:
+        fields: dict[str, Any] = {
+            "plan_id": "plan-1",
+            "issue_key": "JML-1",
+            "type": RequestType.JOINER,
+            "steps": steps if steps is not None else (make_step(),),
+            "created_at": CREATED_AT,
+        }
+        return Plan(**(fields | overrides))
+
+    return _make
