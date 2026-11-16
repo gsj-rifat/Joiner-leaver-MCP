@@ -55,7 +55,45 @@ Kinds: `create_user`, `set_usage_location`, `add_group`, `assign_license`, `crea
 ## Policy engine
 
 The approval, plan-hash and allowlist rules sit behind a `PolicyEngine` interface. The Python version is the reference.
-A Rust version is planned as a later stage and must pass the same contract tests. See [DECISIONS.md](DECISIONS.md).
+A Rust version is planned as a later stage and must pass the same contract tests. See [DECISIONS.md](DECISIONS.md)
+(ADR-004 and ADR-006).
+
+The engine is pure and synchronous: it does no I/O, reads no environment variables and receives its settings as an object.
+
+### How the pieces fit
+
+The tool layer talks only to the interface. Both engines read the same entities. Dashed lines are not built yet.
+
+```mermaid
+flowchart TD
+    Tools["MCP tool layer<br/>execute_step, plan tools"] --> Iface["PolicyEngine interface<br/>core/interfaces"]
+    Py["Python engine<br/>pure functions, reference"] -->|implements| Iface
+    Rust["Rust engine (later)<br/>PyO3, same contract tests"] -.->|implements| Iface
+    Py --> Ent
+    Rust -.-> Ent
+    subgraph Ent["Entities (core/entities)"]
+        Request
+        Plan
+        Step
+        ApprovalRecord
+        AuditEvent
+    end
+```
+
+### What `check_execute` does
+
+All checks are evaluated, so a denial lists every violation. Every decision, allowed or denied, becomes an audit event.
+
+```mermaid
+flowchart TD
+    In["Execute request<br/>plan, step id, approval, requester"] --> A["1. Approval state<br/>NOT_APPROVED<br/>APPROVER_NOT_ALLOWED<br/>SELF_APPROVAL"]
+    A --> B["2. Plan integrity<br/>HASH_MISMATCH<br/>UNKNOWN_STEP"]
+    B --> C["3. Step safety<br/>INVALID_UPN<br/>GROUP_NOT_ALLOWED<br/>DEPENDENCY_NOT_DONE"]
+    C -->|all pass| OK["Allowed<br/>dry-run or live mode"]
+    C -->|any check failed| NO["Denied<br/>returns all violations"]
+    OK --> Audit["Audit event written<br/>every decision, with its reason"]
+    NO --> Audit
+```
 
 ## Related
 
