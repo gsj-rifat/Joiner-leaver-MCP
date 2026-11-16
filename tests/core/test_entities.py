@@ -1,0 +1,97 @@
+from datetime import UTC, date, datetime
+
+import pytest
+from pydantic import ValidationError
+
+from jml_mcp.core.entities.approval import ApprovalRecord
+from jml_mcp.core.entities.audit import AuditEvent, AuditOutcome
+from jml_mcp.core.entities.plan import StepKind, StepStatus
+from jml_mcp.core.entities.request import Request, RequestType
+
+from ..factories import PlanFactory, StepFactory
+
+
+def test_step_defaults_to_pending(make_step: StepFactory) -> None:
+    assert make_step().status is StepStatus.PENDING
+
+
+def test_step_has_no_delete_user_kind() -> None:
+    assert "delete_user" not in {kind.value for kind in StepKind}
+
+
+def test_step_rejects_delete_user_kind(make_step: StepFactory) -> None:
+    with pytest.raises(ValidationError):
+        make_step(kind="delete_user")
+
+
+def test_step_is_frozen(make_step: StepFactory) -> None:
+    step = make_step()
+    with pytest.raises(ValidationError):
+        step.target = "other@test.example.com"  # type: ignore[misc]
+
+
+def test_step_rejects_unknown_fields(make_step: StepFactory) -> None:
+    with pytest.raises(ValidationError):
+        make_step(is_admin=True)
+
+
+def test_step_rejects_empty_id(make_step: StepFactory) -> None:
+    with pytest.raises(ValidationError):
+        make_step(step_id="")
+
+
+def test_plan_accepts_valid_dependencies(make_plan: PlanFactory, make_step: StepFactory) -> None:
+    steps = (make_step("a"), make_step("b", depends_on=("a",)))
+    assert make_plan(steps=steps).steps[1].depends_on == ("a",)
+
+
+def test_plan_rejects_duplicate_step_ids(make_plan: PlanFactory, make_step: StepFactory) -> None:
+    with pytest.raises(ValidationError, match="duplicate"):
+        make_plan(steps=(make_step("a"), make_step("a")))
+
+
+def test_plan_rejects_unknown_dependency(make_plan: PlanFactory, make_step: StepFactory) -> None:
+    with pytest.raises(ValidationError, match="unknown"):
+        make_plan(steps=(make_step("a", depends_on=("missing",)),))
+
+
+def test_plan_rejects_self_dependency(make_plan: PlanFactory, make_step: StepFactory) -> None:
+    with pytest.raises(ValidationError, match="itself"):
+        make_plan(steps=(make_step("a", depends_on=("a",)),))
+
+
+def test_request_roundtrip() -> None:
+    request = Request(
+        issue_key="JML-7",
+        type=RequestType.LEAVER,
+        person_name="Max Muster",
+        upn="max.muster@test.example.com",
+        requester_id="acc-1",
+        end_date=date(2026, 12, 31),
+        raw_text="Max verlaesst die Firma.",
+    )
+    assert Request.model_validate(request.model_dump()) == request
+
+
+def test_approval_record_holds_hash_and_time() -> None:
+    record = ApprovalRecord(
+        ticket_status="Approved",
+        approver_id="acc-2",
+        approved_hash="abc",
+        approved_at=datetime(2026, 12, 10, 10, 0, tzinfo=UTC),
+    )
+    assert record.approved_hash == "abc"
+
+
+def test_audit_event_outcomes_are_limited() -> None:
+    assert {o.value for o in AuditOutcome} == {"allowed", "denied", "error"}
+    event = AuditEvent(
+        event_id="e1",
+        plan_id="plan-1",
+        timestamp=datetime(2026, 12, 10, 10, 0, tzinfo=UTC),
+        actor="agent",
+        action="execute_step",
+        outcome=AuditOutcome.DENIED,
+        reason="NOT_APPROVED",
+    )
+    assert event.step_id is None
