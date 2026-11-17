@@ -1,0 +1,69 @@
+"""Fixtures for the PolicyEngine contract. Add every engine implementation to ENGINE_FACTORIES."""
+
+from typing import Any
+
+import pytest
+
+from jml_mcp.core.entities.approval import ApprovalRecord
+from jml_mcp.core.entities.plan import Plan, StepKind
+from jml_mcp.core.entities.policy import PolicySettings
+from jml_mcp.core.interfaces.policy import PolicyEngine
+from jml_mcp.core.logic.plan_hash import plan_hash
+from jml_mcp.core.logic.python_policy import PythonPolicyEngine
+
+from ..factories import (
+    APPROVED_AT,
+    APPROVER,
+    DOMAIN,
+    ApprovalFactory,
+    EngineFactory,
+    PlanFactory,
+    StepFactory,
+)
+
+ENGINE_FACTORIES: list[EngineFactory] = [PythonPolicyEngine]
+
+
+@pytest.fixture(params=ENGINE_FACTORIES, ids=lambda factory: factory.__name__)
+def engine_factory(request: pytest.FixtureRequest) -> EngineFactory:
+    factory: EngineFactory = request.param
+    return factory
+
+
+@pytest.fixture
+def settings() -> PolicySettings:
+    return PolicySettings(
+        allowed_approvers=frozenset({APPROVER}),
+        group_allowlist=frozenset({"Sales", "Accounting"}),
+        upn_domain=DOMAIN,
+    )
+
+
+@pytest.fixture
+def engine(engine_factory: EngineFactory, settings: PolicySettings) -> PolicyEngine:
+    return engine_factory(settings)
+
+
+@pytest.fixture
+def plan(make_plan: PlanFactory, make_step: StepFactory) -> Plan:
+    """s1 creates the user. s2 adds an allowed group and depends on s1."""
+    return make_plan(
+        steps=(
+            make_step("s1"),
+            make_step("s2", StepKind.ADD_GROUP, params={"group": "Sales"}, depends_on=("s1",)),
+        )
+    )
+
+
+@pytest.fixture
+def make_approval() -> ApprovalFactory:
+    def _make(approved_plan: Plan, **overrides: Any) -> ApprovalRecord:
+        fields: dict[str, Any] = {
+            "ticket_status": "Approved",
+            "approver_id": APPROVER,
+            "approved_hash": plan_hash(approved_plan),
+            "approved_at": APPROVED_AT,
+        }
+        return ApprovalRecord(**(fields | overrides))
+
+    return _make
