@@ -1,10 +1,11 @@
+import hashlib
 from datetime import UTC, datetime
 
-from jml_mcp.core.entities.plan import StepKind, StepStatus
+from jml_mcp.core.entities.plan import Plan, StepKind, StepStatus
 from jml_mcp.core.logic.idempotency import idempotency_key
 from jml_mcp.core.logic.plan_hash import plan_hash
 
-from ...factories import PlanFactory, StepFactory
+from ...factories import CREATED_AT, PlanFactory, StepFactory
 
 
 def test_hash_is_deterministic_sha256_hex(make_plan: PlanFactory) -> None:
@@ -62,6 +63,52 @@ def test_plan_id_and_creation_time_do_not_change_hash(make_plan: PlanFactory) ->
 
 def test_issue_key_changes_hash(make_plan: PlanFactory) -> None:
     assert plan_hash(make_plan()) != plan_hash(make_plan(issue_key="JML-2"))
+
+
+def test_golden_vector_pins_the_algorithm() -> None:
+    """Any other implementation (the Rust engine) must produce this exact hash.
+
+    Canonical form: JSON with sorted keys, no whitespace, UTF-8 (no \\u escapes), step status,
+    plan id and creation time left out. Do not change the expected value without an ADR.
+    """
+    plan = Plan.model_validate(
+        {
+            "plan_id": "p-golden",
+            "issue_key": "JML-42",
+            "type": "joiner",
+            "created_at": CREATED_AT,
+            "steps": [
+                {
+                    "id": "s1",
+                    "kind": "create_user",
+                    "target": "anna.beispiel@test.example.com",
+                    "reversible": True,
+                    "risk": "low",
+                },
+                {
+                    "id": "s2",
+                    "kind": "add_group",
+                    "target": "anna.beispiel@test.example.com",
+                    "params": {"group": "Accounting", "note": "Büro"},
+                    "reversible": True,
+                    "risk": "medium",
+                    "depends_on": ["s1"],
+                    "status": "done",
+                },
+            ],
+        }
+    )
+    canonical = (
+        '{"issue_key":"JML-42","steps":['
+        '{"depends_on":[],"id":"s1","kind":"create_user","params":{},"reversible":true,'
+        '"risk":"low","target":"anna.beispiel@test.example.com"},'
+        '{"depends_on":["s1"],"id":"s2","kind":"add_group",'
+        '"params":{"group":"Accounting","note":"Büro"},"reversible":true,'
+        '"risk":"medium","target":"anna.beispiel@test.example.com"}],"type":"joiner"}'
+    )
+    expected = "fac45e63939fd3712a4a2ae1ad1aa944e28c34e6c5b7d799dbc8d63ba06b4979"
+    assert hashlib.sha256(canonical.encode("utf-8")).hexdigest() == expected
+    assert plan_hash(plan) == expected
 
 
 def test_idempotency_key_is_stable_and_specific() -> None:
