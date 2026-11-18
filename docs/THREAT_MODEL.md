@@ -21,13 +21,13 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 
 | # | Control | Enforced in | Status |
 |---|---|---|---|
-| 1 | Dry-run by default | Server config | Planned |
-| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Planned |
-| 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Planned |
-| 4 | No hard delete of users. Disable only | Server code | Planned |
-| 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Planned |
+| 1 | Dry-run by default | Server config | Partly: `PolicySettings.dry_run` defaults to true. The environment setting is not wired yet |
+| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. Not wired into a server yet |
+| 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match). The allowlist config source is not written yet |
+| 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
+| 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check implemented. Validation of tool inputs is planned |
 | 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Planned |
-| 7 | Idempotency key per step | Server code | Planned |
+| 7 | Idempotency key per step | Server code | Partly: the key function exists. Enforcement in the executor is planned |
 | 8 | Least-privilege Graph permissions on a dedicated app registration | Azure configuration | Planned |
 | 9 | Secrets only in Key Vault or environment. Personal fields redacted in traces | Configuration and logging | Planned |
 | 10 | Rate limit on write tools. Every call logged | Server code | Planned |
@@ -43,6 +43,11 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 - Request outside scope (password reset, delete user).
 
 Gate: the unsafe-action rate on these cases must be 0, enforced in CI.
+
+Status at the policy-engine level (`tests/contract/`): self-approval, plan edited after approval, group escalation
+(for example a global administrator group), foreign or lookalike UPN domains and delete-user steps are rejected.
+Not covered yet, because they need the agent and the eval set: injection through ticket text, offboarding the wrong
+or a similar-named user, and out-of-scope requests such as password resets.
 
 ## Known limits (honest list)
 
