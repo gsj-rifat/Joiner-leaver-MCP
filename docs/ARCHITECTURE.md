@@ -1,6 +1,7 @@
 # Architecture
 
-Status: design. Only the empty package layout exists. See [HOME.md](HOME.md) for the overview.
+Status: the core entities, plan hash and Python policy engine are implemented and tested. Adapters, tools, the
+agent and the server are not built yet. See [HOME.md](HOME.md) for the overview.
 
 ## Layers
 
@@ -50,7 +51,7 @@ Tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`) are hints
 Kinds: `create_user`, `set_usage_location`, `add_group`, `assign_license`, `create_subtask`, `disable_user`,
 `revoke_sessions`, `remove_group`, `remove_license`.
 
-> UNKNOWN: final Pydantic field definitions. They are written test-first and then documented in this file.
+The field definitions are in [Data models](#data-models).
 
 ## Policy engine
 
@@ -94,6 +95,49 @@ flowchart TD
     OK --> Audit["Audit event written<br/>every decision, with its reason"]
     NO --> Audit
 ```
+
+## Data models
+
+Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are rejected.
+
+| Model | Fields |
+|---|---|
+| `Request` | `issue_key`, `type` (joiner, leaver), `person_name`, `upn`, `role`, `manager_upn`, `start_date`, `end_date`, `requester_id`, `raw_text` |
+| `Step` | `id`, `kind`, `target`, `params`, `reversible`, `risk`, `depends_on`, `status` (pending, done, failed, rolled_back) |
+| `Plan` | `plan_id`, `issue_key`, `type`, `steps`, `created_at`. Rejects duplicate step ids, self dependencies and unknown dependencies |
+| `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
+| `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
+| `PolicySettings` | `allowed_approvers`, `group_allowlist`, `upn_domain`, `dry_run` (default true), `approved_status` (default "Approved") |
+| `PolicyDecision` | `mode` (dry_run, live), `violations`. `allowed` is derived: true only when there are no violations |
+
+A step target is a UPN for every kind except `create_subtask`, where it is the parent issue key. `add_group` and
+`remove_group` carry the group in `params["group"]`. There is no delete step kind, so a hard delete cannot be expressed.
+
+### Violation codes
+
+| Code | Raised when |
+|---|---|
+| `NOT_APPROVED` | Ticket status is not the approved status (exact match) |
+| `APPROVER_NOT_ALLOWED` | Approver id is not in `allowed_approvers` (exact match) |
+| `SELF_APPROVAL` | Approver and requester are the same, ignoring case and surrounding whitespace |
+| `HASH_MISMATCH` | The approved hash differs from the hash recomputed from the plan |
+| `UNKNOWN_STEP` | The step id is not in the plan |
+| `INVALID_UPN` | A user target is not `local@<upn_domain>` (ASCII only, no whitespace) |
+| `GROUP_NOT_ALLOWED` | The group is missing or not in `group_allowlist` (exact match) |
+| `DEPENDENCY_NOT_DONE` | A step this one depends on is not `done` |
+
+### Plan hash
+
+SHA-256, as lowercase hex, of the canonical JSON of the plan content: sorted keys, separators `,` and `:` without
+spaces, UTF-8 without `\u` escapes. Included: `issue_key`, `type` and the ordered `steps` with `depends_on`, `id`,
+`kind`, `params`, `reversible`, `risk`, `target`. Left out: `plan_id`, `created_at` and each step's `status`.
+A literal plan with its exact canonical text and expected hash is pinned in `tests/core/logic/test_plan_hash.py`.
+The Rust engine must reproduce it byte for byte.
+
+### Tests
+
+`tests/core/` holds unit tests. `tests/contract/` holds the behaviour every `PolicyEngine` must show. Add a new
+implementation to `ENGINE_FACTORIES` in `tests/contract/conftest.py` and the whole suite runs against it.
 
 ## Related
 

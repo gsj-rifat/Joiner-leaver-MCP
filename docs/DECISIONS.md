@@ -39,13 +39,13 @@ See [HOME.md](HOME.md) for the overview.
 - **Decision:**
   1. The plan hash covers the plan content (issue key, type, ordered steps with kind, target, params, reversibility, risk, dependencies). It does not cover per-step status, because status changes during execution.
   2. The policy returns a decision with a list of violations instead of raising, so every denial can be written to the audit log. The tool layer turns a denial into an error.
-  3. Requester and approver are compared by Jira `accountId`, not by email. Jira Cloud can hide emails, and ids are stable. Comparison ignores case and surrounding whitespace.
+  3. Requester and approver are compared by Jira `accountId`, not by email. Jira Cloud can hide emails, and ids are stable. Granting is strict and denying is broad: allowed approvers and allowed groups match exactly, while the self-approval check ignores case and surrounding whitespace.
   4. `check_execute` receives a step id, not a step object, so unknown or tampered steps are rejected in one place.
   5. All checks are evaluated and all violations are reported, instead of stopping at the first one.
   6. The engine is synchronous. It is pure computation, so the async-first rule for I/O interfaces does not apply.
 - **Context:** The engine is the part that must never be wrong, and a Rust version must be able to replace it.
 - **Alternatives:** Raise on the first violation (loses audit detail); hash including status (execution would invalidate approval); email-based identity (unreliable in Jira Cloud).
-- **Consequences:** The contract tests can run unchanged against the Rust engine. Audit events carry the full list of reasons.
+- **Consequences:** The contract tests can run unchanged against the Rust engine. Audit events carry the full list of reasons. The Rust engine must reproduce the plan hash byte for byte, which is why the algorithm is specified in [ARCHITECTURE.md](ARCHITECTURE.md#plan-hash) and pinned by a golden test vector.
 
 ## Open decisions
 
