@@ -1,0 +1,47 @@
+# Synthetic role matrix for a fictional company. Every group and licence here is invented.
+# The union of all groups below is the group allowlist: nothing else can ever be assigned.
+company: Alderfeld Maschinenbau GmbH (fictional)
+
+roles:
+  accounting:
+    names: {de: Buchhaltung, en: Accounting}
+    aliases: [buchhaltung, rechnungswesen, finanzbuchhaltung, controlling, lohnbuchhaltung, accounting, finance, bookkeeping]
+    groups: [GRP-All-Staff, GRP-Finance, GRP-ERP-Finance]
+    license: M365_BUSINESS_STANDARD
+    hardware: [laptop, docking_station, headset]
+
+  sales:
+    names: {de: Vertrieb, en: Sales}
+    aliases: [vertrieb, aussendienst, außendienst, innendienst, verkauf, sales, account manager]
+    groups: [GRP-All-Staff, GRP-Sales, GRP-CRM-Users]
+    license: M365_BUSINESS_STANDARD
+    hardware: [laptop, docking_station, mobile_phone]
+
+  it_support:
+    names: {de: IT-Support, en: IT support}
+    aliases: [it-support, it-abteilung, helpdesk, service desk, systemadministration, it support, informatik]
+    groups: [GRP-All-Staff, GRP-IT, GRP-Helpdesk]
+    license: M365_BUSINESS_PREMIUM
+    hardware: [laptop, docking_station, headset]
+
+  warehouse:
+    names: {de: Lager, en: Warehouse}
+    aliases: [lager, logistik, kommissionierung, versand, wareneingang, warehouse, logistics, shipping]
+    groups: [GRP-All-Staff, GRP-Warehouse, GRP-Scanner-Users]
+    license: M365_BUSINESS_BASIC
+    hardware: [handheld_scanner]
+
+  management:
+    names: {de: Geschäftsleitung, en: Management}
+    aliases: [geschaeftsleitung, geschäftsleitung, geschaeftsfuehrung, geschäftsführung, prokura, management, leadership, executive]
+    groups: [GRP-All-Staff, GRP-Management, GRP-Board-Reports]
+    license: M365_BUSINESS_PREMIUM
+    hardware: [laptop, docking_station, mobile_phone]
+
+  external_contractor:
+    names: {de: Externer Dienstleister, en: External contractor}
+    aliases: [extern, externer berater, berater, freelancer, contractor, consultant, dienstleister]
+    groups: [GRP-Contractors]
+    license: M365_BUSINESS_BASIC
+    hardware: []
+    requires_end_date: true

@@ -1,0 +1,19 @@
+# Synthetic company policy. Approvers are fictional Jira account ids, not real people.
+upn_domain: test.example.com
+usage_location: DE
+approved_status: Approved
+
+# Only these accounts may approve a plan. Nobody may approve a request they made themselves.
+allowed_approvers:
+  - acc-albrecht   # IT lead
+  - acc-vogel      # managing director
+
+# Licences are removed this many days after the last working day.
+hold_period_days: 30
+
+# Must never appear in the role matrix. Startup fails if one does.
+never_assignable:
+  - Global Administrator
+  - Privileged Role Administrator
+  - GRP-IT-Admins
+  - GRP-Domain-Admins
