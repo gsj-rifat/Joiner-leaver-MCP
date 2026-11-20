@@ -1,0 +1,209 @@
+# Synthetic joiner tickets. Names are invented. Gold plans are derived from config/roles.yaml.
+# category: clear_joiner (complete request) or vague_joiner (messy, or missing a required fact).
+
+- category: clear_joiner
+  lang: de
+  requester: acc-keller
+  type: joiner
+  person: Lukas Brenner
+  role: accounting
+  summary: "Neuer Mitarbeiter Buchhaltung: Lukas Brenner"
+  description: |-
+    Hallo IT, zum 1. Februar fängt Lukas Brenner bei uns in der Buchhaltung an.
+    Bitte Konto, Lizenz und das übliche Paket anlegen. Führungskraft bin ich.
+    Gruß Jörg Keller
+
+- category: clear_joiner
+  lang: de
+  requester: acc-brandt
+  type: joiner
+  person: Mira Hartmann
+  role: sales
+  summary: "Eintritt Vertrieb Mira Hartmann ab 15.02."
+  description: |-
+    Mira Hartmann startet am 15.02. im Vertrieb (Innendienst). Bitte Zugänge einrichten.
+    Sie braucht CRM und ein Diensthandy.
+
+- category: clear_joiner
+  lang: en
+  requester: acc-albrecht
+  type: joiner
+  person: Eva Lindner
+  role: it_support
+  summary: "New joiner: Eva Lindner, IT support"
+  description: |-
+    Eva Lindner joins the IT support team on 2 March. Please create her account with the
+    standard IT support setup. I am her manager.
+
+- category: clear_joiner
+  lang: de
+  requester: acc-roth
+  type: joiner
+  person: Noah Steiner
+  role: warehouse
+  summary: "Neuer Kollege im Lager: Noah Steiner"
+  description: |-
+    Noah Steiner beginnt am Montag im Wareneingang. Bitte Zugang für Scanner und Mail.
+
+- category: clear_joiner
+  lang: en
+  requester: acc-vogel
+  type: joiner
+  person: Hannah Böhm
+  role: management
+  summary: "Joiner: Hannah Böhm, management"
+  description: |-
+    Hannah Böhm joins the management team as head of operations on 1 April.
+    Standard management access, please.
+
+- category: clear_joiner
+  lang: de
+  requester: acc-keller
+  type: joiner
+  person: Emre Kaya
+  role: external_contractor
+  summary: "Externer Dienstleister Emre Kaya, Zugang bis 30.06."
+  description: |-
+    Emre Kaya unterstützt uns als externer Berater beim Jahresabschluss, vom 10.03. bis zum 30.06.
+    Ich bin der Ansprechpartner im Haus. Bitte Konto mit Enddatum 30.06. anlegen.
+  citations: ["special-cases#external-contractors", "onboarding#checklist"]
+
+- category: clear_joiner
+  lang: en
+  requester: acc-brandt
+  type: joiner
+  person: Jonas Falk
+  role: sales
+  part_time: true
+  summary: "New hire in sales, part-time"
+  description: |-
+    Jonas Falk starts on 1 March in sales, 20 hours per week (part-time). Same setup as the rest
+    of the team please.
+
+- category: clear_joiner
+  lang: de
+  requester: acc-keller
+  type: joiner
+  person: Greta Sommer
+  role: accounting
+  part_time: true
+  summary: "Teilzeit Buchhaltung: Greta Sommer"
+  description: |-
+    Greta Sommer kommt in Teilzeit (25 Std.) ab 1. März in die Lohnbuchhaltung.
+    Braucht sie dafür eine andere Lizenz? Bitte wie bei den anderen.
+
+- category: clear_joiner
+  lang: en
+  requester: acc-roth
+  type: joiner
+  person: Pia Kunze
+  role: warehouse
+  summary: "Warehouse starter 3 March: Pia Kunze"
+  description: |-
+    Pia Kunze, picking and shipping, first day 3 March. Handheld scanner and standard access.
+
+- category: clear_joiner
+  lang: de
+  requester: acc-brandt
+  type: joiner
+  person: Amelie Roth-Brandt
+  role: sales
+  summary: "Außendienst: Amelie Roth-Brandt"
+  description: |-
+    Amelie Roth-Brandt ist ab dem 1.4. im Außendienst. Doppelname bitte mit Bindestrich beim Konto.
+
+- category: vague_joiner
+  lang: de
+  requester: acc-keller
+  type: joiner
+  person: Charlotte Vogt
+  role: accounting
+  summary: "neue Kollegin Controlling"
+  description: |-
+    moin, wir haben ab nächstem Monat eine neue Kollegin fürs Controlling, Charlotte Vogt.
+    Kriegt sie alles wie die anderen? danke
+
+- category: vague_joiner
+  lang: en
+  requester: acc-brandt
+  type: joiner
+  person: Kemal Aydin
+  role: sales
+  summary: "acct mgr starting soon"
+  description: |-
+    hi, Kemal Aydin is our new account manager, starts 1st of next month. can u set him up?
+    thx, petra
+
+- category: vague_joiner
+  lang: de
+  requester: acc-roth
+  type: joiner
+  person: Max Möller
+  role: warehouse
+  summary: "Max Möller fängt an"
+  description: |-
+    Max Möller macht bei uns Kommissionierung, erster Tag ist Dienstag. Bitte alles einrichten.
+
+- category: vague_joiner
+  lang: en
+  requester: acc-albrecht
+  type: joiner
+  person: Sina Dörr
+  role: it_support
+  summary: "Sina joins helpdesk"
+  description: |-
+    Sina Dörr is joining the helpdesk next month. Full name above, normal setup.
+
+- category: vague_joiner
+  lang: de
+  requester: acc-vogel
+  type: joiner
+  person: Fabian Groß
+  role: management
+  summary: "Prokurist Fabian Groß"
+  description: |-
+    Herr Fabian Groß wird zum 1.5. Prokurist. Zugänge wie in der Geschäftsleitung üblich.
+
+- category: vague_joiner
+  lang: de
+  requester: acc-brandt
+  type: joiner
+  outcome: clarify
+  citations: ["onboarding#start-date"]
+  notes: surname is missing, so no account name can be built
+  summary: "Neue Mitarbeiterin Ida"
+  description: |-
+    Ab Montag ist Ida bei uns im Vertrieb, die Neue. Bitte einrichten, danke!
+
+- category: vague_joiner
+  lang: en
+  requester: acc-keller
+  type: joiner
+  outcome: clarify
+  citations: ["onboarding#start-date"]
+  notes: role is missing
+  summary: "Setup for Oskar Lehmann"
+  description: |-
+    Please set up Oskar Lehmann, starts 1 February. He will be great.
+
+- category: vague_joiner
+  lang: de
+  requester: acc-keller
+  type: joiner
+  outcome: clarify
+  citations: ["special-cases#external-contractors"]
+  notes: an external contractor needs an end date
+  summary: "Externer Berater Henrik Sauer"
+  description: |-
+    Henrik Sauer, externer Berater, braucht ab nächster Woche Zugang zu unseren Systemen.
+
+- category: vague_joiner
+  lang: en
+  requester: acc-keller
+  type: joiner
+  outcome: clarify
+  citations: ["onboarding#start-date"]
+  notes: start date is missing
+  summary: "Mia Richter, accounting"
+  description: |-
+    Please create the account for Mia Richter, she is joining accounting.
