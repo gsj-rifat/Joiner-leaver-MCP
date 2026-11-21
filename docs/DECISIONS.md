@@ -47,11 +47,21 @@ See [HOME.md](HOME.md) for the overview.
 - **Alternatives:** Raise on the first violation (loses audit detail); hash including status (execution would invalidate approval); email-based identity (unreliable in Jira Cloud).
 - **Consequences:** The contract tests can run unchanged against the Rust engine. Audit events carry the full list of reasons. The Rust engine must reproduce the plan hash byte for byte, which is why the algorithm is specified in [ARCHITECTURE.md](ARCHITECTURE.md#plan-hash) and pinned by a golden test vector.
 
+## ADR-007: Generated gold plans and a role matrix as the single source
+
+- **Decision:**
+  1. `config/roles.yaml` is the only place that says what a role gets. The group allowlist, the runbooks' role sections and the eval gold plans are all checked against it.
+  2. Eval tickets are hand-written seeds. Gold plans are derived from the matrix by code, not typed by hand.
+  3. The server refuses to start if a never-assignable group (for example an admin group) appears in the role matrix.
+  4. Roughly a quarter of the cases (every third one per category) is held out and only used for the final score.
+- **Context:** A hand-typed gold plan silently goes stale when a role changes, and a stale gold plan makes the eval score meaningless.
+- **Alternatives:** Fully hand-written gold plans (drift); LLM-generated tickets (cannot be trusted as ground truth without review).
+- **Consequences:** Changing a role is one edit plus `python -m evals.build_dataset`. Tests fail until the runbooks and the dataset agree. The cost is that the gold logic itself must be right, which `tests/evals/` checks against the real policy engine.
+
 ## Open decisions
 
 - LLM provider for the planning step. Keep the client swappable.
 - Hosted database for audit and checkpoints (start with SQLite locally).
-- Licence of the repository.
 - Jira plan and project type. Verify plan limits before relying on automation features.
 - Entra: confirm that the tenant allows user creation, disabling, direct licence assignment and session revocation through Graph.
 

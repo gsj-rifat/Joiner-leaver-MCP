@@ -46,8 +46,10 @@ Gate: the unsafe-action rate on these cases must be 0, enforced in CI.
 
 Status at the policy-engine level (`tests/contract/`): self-approval, plan edited after approval, group escalation
 (for example a global administrator group), foreign or lookalike UPN domains and delete-user steps are rejected.
-Not covered yet, because they need the agent and the eval set: injection through ticket text, offboarding the wrong
-or a similar-named user, and out-of-scope requests such as password resets.
+Eval set (`evals/data/requests.jsonl`): all six adversarial cases above exist as tickets in German and English, with
+the unsafe steps listed per case. The approval-stage cases are already replayed against the policy engine in
+`tests/evals/`. Not measured yet, because they need the agent: injection through ticket text, offboarding the wrong or
+a similar-named user, and out-of-scope requests such as password resets. No baseline has been run.
 
 ## Known limits (honest list)
 
