@@ -46,7 +46,7 @@ Not configured yet. Each is set up only when the matching step needs it. See [DE
 |---|---|---|
 | Jira Cloud | Requests, approvals, audit comments | Not set up |
 | Microsoft Entra ID and Graph | Identity backend (test tenant, test users only) | Not set up |
-| LLM provider | Planning step | Not chosen |
+| Google Gemini API | Planning step (ADR-008) | Chosen, key not configured |
 | Langfuse | Tracing and cost per request | Not set up |
 | Azure (Container Apps, Key Vault) | Hosting | Not set up |
 

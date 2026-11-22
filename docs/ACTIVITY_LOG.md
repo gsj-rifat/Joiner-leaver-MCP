@@ -5,8 +5,8 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 ## Next step
 
 Record the naive baseline: one prompt, no runbook search, no validation, scored on the dev split. This needs an LLM
-provider, so it starts with that decision (see open decisions in [DECISIONS.md](DECISIONS.md)). The baseline numbers
-then set the CI thresholds.
+provider. Gemini was chosen (ADR-008 in [DECISIONS.md](DECISIONS.md)). The step needs an `LLMClient` interface, a
+Gemini adapter and an eval runner. The baseline numbers then set the CI thresholds.
 
 The Rust policy engine can start at any time: the contract tests in `tests/contract/` and the pinned hash vector are ready.
 

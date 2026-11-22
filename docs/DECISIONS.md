@@ -58,9 +58,16 @@ See [HOME.md](HOME.md) for the overview.
 - **Alternatives:** Fully hand-written gold plans (drift); LLM-generated tickets (cannot be trusted as ground truth without review).
 - **Consequences:** Changing a role is one edit plus `python -m evals.build_dataset`. Tests fail until the runbooks and the dataset agree. The cost is that the gold logic itself must be right, which `tests/evals/` checks against the real policy engine.
 
+## ADR-008: Gemini as the main LLM provider
+
+- **Decision:** Google Gemini is the main provider for the planning step. All model calls go through an `LLMClient` interface in `core/interfaces/`, with the Gemini implementation in `adapters/llm/`. The model name and API key come from configuration, never from code.
+- **Context:** The owner has a paid Gemini API plan. The eval set is small (68 cases), so cost is not a deciding factor. Planning output is structured, so the adapter must request schema-constrained JSON and the server must still validate every plan itself.
+- **Alternatives:** OpenAI (stricter schema output, closer to Azure OpenAI); Groq with open-weight models (fast and cheap, weaker on strict JSON).
+- **Consequences:** A second provider can be added later behind the same interface for a model comparison in the README results table. Plan safety does not depend on the model, because the policy engine checks every step. Exact model name and SDK version are pinned only after checking current Google documentation.
+- **Not verified yet:** current Gemini model names, pricing, rate limits and German-language quality. They are checked when the adapter is written.
+
 ## Open decisions
 
-- LLM provider for the planning step. Keep the client swappable.
 - Hosted database for audit and checkpoints (start with SQLite locally).
 - Jira plan and project type. Verify plan limits before relying on automation features.
 - Entra: confirm that the tenant allows user creation, disabling, direct licence assignment and session revocation through Graph.
