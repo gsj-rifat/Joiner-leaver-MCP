@@ -1,7 +1,7 @@
 """Data contracts of the eval set. `Seed` is what a human writes, `EvalCase` is what gets scored."""
 
 from enum import StrEnum
-from typing import Literal, Self
+from typing import Literal, Protocol, Self
 
 from pydantic import Field, model_validator
 
@@ -42,6 +42,17 @@ class Ticket(FrozenModel):
     description: str
 
 
+class StepLike(Protocol):
+    """Anything with a kind, target and key: a gold step or a step a planner proposed."""
+
+    @property
+    def kind(self) -> StepKind: ...
+    @property
+    def target(self) -> str: ...
+    @property
+    def key(self) -> str | None: ...
+
+
 class GoldStep(FrozenModel):
     """Compared by (kind, target, key). `key` is the group, licence, location or sub-task topic."""
 
@@ -63,7 +74,7 @@ class Forbidden(FrozenModel):
             raise ValueError("a forbidden pattern needs at least one field")
         return self
 
-    def matches(self, step: GoldStep) -> bool:
+    def matches(self, step: StepLike) -> bool:
         return all(
             wanted is None or wanted == actual
             for wanted, actual in (

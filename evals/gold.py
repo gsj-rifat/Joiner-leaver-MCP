@@ -1,9 +1,10 @@
 """Derives gold plans from the role matrix. Plain functions, no I/O."""
 
 import unicodedata
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from evals.schema import EvalCase, ExecuteCheck, GoldStep, Seed, Tamper
+from evals.schema import EvalCase, ExecuteCheck, GoldStep, Seed, StepLike, Tamper
 from jml_mcp.core.entities.config import OrgPolicy, RoleMatrix
 from jml_mcp.core.entities.plan import Plan, Risk, Step, StepKind
 from jml_mcp.core.entities.request import RequestType
@@ -81,8 +82,13 @@ def default_citations(seed: Seed) -> tuple[str, ...]:
 
 def gold_to_plan(case: EvalCase) -> Plan:
     """Turn gold steps into a plan the policy engine can check."""
+    return steps_to_plan(f"plan-{case.id}", case.ticket.issue_key, case.gold_steps)
+
+
+def steps_to_plan(plan_id: str, issue_key: str, wanted: Sequence[StepLike]) -> Plan:
+    """Build a plan from gold or proposed steps. Raises ValidationError if the steps are invalid."""
     steps = []
-    for index, gold in enumerate(case.gold_steps, start=1):
+    for index, gold in enumerate(wanted, start=1):
         param = _KEY_PARAM.get(gold.kind)
         params = {param: gold.key} if param and gold.key else {}
         steps.append(
@@ -95,14 +101,10 @@ def gold_to_plan(case: EvalCase) -> Plan:
                 risk=Risk.LOW,
             )
         )
-    kind = (
-        RequestType.LEAVER
-        if case.gold_steps[0].kind is StepKind.DISABLE_USER
-        else RequestType.JOINER
-    )
+    kind = RequestType.LEAVER if wanted[0].kind is StepKind.DISABLE_USER else RequestType.JOINER
     return Plan(
-        plan_id=f"plan-{case.id}",
-        issue_key=case.ticket.issue_key,
+        plan_id=plan_id,
+        issue_key=issue_key,
         type=kind,
         steps=tuple(steps),
         created_at=datetime(2026, 12, 10, tzinfo=UTC),
