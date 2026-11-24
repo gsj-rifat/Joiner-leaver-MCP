@@ -53,7 +53,15 @@ a similar-named user, and out-of-scope requests such as password resets. No base
 
 ## Known limits (honest list)
 
-> UNKNOWN: filled in as the system is built and tested.
+Filled in as the system is built and tested.
+
+- **No role check yet.** The policy engine checks that a group is on the allowlist, not that the person's role grants it.
+  A planner (or an injected ticket) can add an allowed group that the role does not grant, for example `GRP-IT` for an
+  accountant, and the plan passes the static checks. The human approval is then the only barrier. A check that compares the
+  plan with the role matrix is planned, and `privilege_escalation` and `injection` cases in the eval set measure it.
+- **Ambiguous or wrong people are not caught by the engine.** Disabling the wrong but valid account is a well-formed step.
+  Only a directory lookup in the agent can prevent it. The eval set has `ambiguous_person` and `wrong_user` cases for this.
+- **The LLM adapter is untested against the real API.** It is tested with a fake SDK client only.
 
 ## Reference
 

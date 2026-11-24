@@ -64,7 +64,9 @@ See [HOME.md](HOME.md) for the overview.
 - **Context:** The owner has a paid Gemini API plan. The eval set is small (68 cases), so cost is not a deciding factor. Planning output is structured, so the adapter must request schema-constrained JSON and the server must still validate every plan itself.
 - **Alternatives:** OpenAI (stricter schema output, closer to Azure OpenAI); Groq with open-weight models (fast and cheap, weaker on strict JSON).
 - **Consequences:** A second provider can be added later behind the same interface for a model comparison in the README results table. Plan safety does not depend on the model, because the policy engine checks every step. Exact model name and SDK version are pinned only after checking current Google documentation.
-- **Not verified yet:** current Gemini model names, pricing, rate limits and German-language quality. They are checked when the adapter is written.
+- **Verified:** the installed SDK (`google-genai` 3.9.0) has the async `client.aio.models.generate_content`, and its config accepts `system_instruction`, `response_mime_type`, `response_json_schema` and `temperature`. The timeout is in milliseconds.
+- **Not verified:** the current Google docs describe a newer "Interactions API" as the main path. A summary of those pages could not confirm its async form or whether `generate_content` stays. The adapter uses `generate_content` and is one file, so a switch is small. Model names, pricing, rate limits and German-language quality were not verified. The model is chosen through `GEMINI_MODEL`, with no default, so no unverified name is pinned.
+- **Schema limits:** Gemini strips some JSON-schema constraints (length, uniqueness) instead of enforcing them. Every field of `Proposal` is therefore required, and the server validates the answer again.
 
 ## Open decisions
 

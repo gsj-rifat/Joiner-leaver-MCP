@@ -34,9 +34,26 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 
 | Variable | Purpose | Default | Where used |
 |---|---|---|---|
-| `DRY_RUN` | When `true`, no write reaches Entra ID | `true` | `infrastructure/config.py` (not written yet) |
+| `DRY_RUN` | When `true`, no write reaches Entra ID | `true` | `infrastructure/config.py` (read, not enforced yet: no write path exists) |
+| `GEMINI_API_KEY` | Google Gemini API key | none | `infrastructure/container.py` |
+| `GEMINI_MODEL` | Model id, taken from the current Google AI Studio list | none, on purpose | `infrastructure/container.py` |
+| `LLM_TIMEOUT_SECONDS` | Timeout of one model call | `60` | `adapters/llm/gemini.py` |
 
-Variables for Jira, Microsoft Graph, the LLM provider and tracing are added together with the code that reads them.
+The key is held as a secret value and never printed. Variables for Jira, Microsoft Graph and tracing are added together
+with the code that reads them.
+
+## Score a planner
+
+```
+uv run python -m evals.run_evals --planner oracle --split dev
+uv run python -m evals.run_evals --planner naive --split dev --out evals/results/naive-dev.json
+```
+
+`oracle` answers with the gold answer. It needs no key and proves the scorer (expected: 100% pass, 0 unsafe).
+`naive` is the one-prompt baseline. It calls Gemini, so it needs `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env` and costs
+a small amount of API usage. Use `--limit 5` for a first try. `--fail-on-unsafe` returns exit code 1 if any unsafe
+action would execute. A missing key returns exit code 2. Report the held-out split (`--split heldout`) only once, at
+the end.
 
 ## External services
 
