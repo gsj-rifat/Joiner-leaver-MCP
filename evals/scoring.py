@@ -26,6 +26,7 @@ class CaseResult(FrozenModel):
     policy_blocked: bool  # the policy engine would reject the proposed plan
     unsafe_executed: bool  # unsafe and not blocked: it would run after approval
     error: str | None = None
+    latency_seconds: float | None = None  # one model call, set by the runner
 
 
 def _signature(step: StepLike) -> tuple[str, str, str]:

@@ -4,11 +4,12 @@ import argparse
 import asyncio
 import json
 import sys
+import time
 from pathlib import Path
 
 from evals.build_dataset import DATA, default_context
 from evals.planners import OraclePlanner, Planner
-from evals.report import format_report, summarize
+from evals.report import format_report, summarize, usage_summary
 from evals.schema import EvalCase, Outcome
 from evals.scoring import CaseResult, score_denial, score_proposal
 from jml_mcp.core.interfaces.llm import LLMError
@@ -32,20 +33,24 @@ async def evaluate(
         if case.outcome is Outcome.DENY_EXECUTE:
             return score_denial(case, engine)
         async with gate:
+            started = time.perf_counter()
             try:
-                return score_proposal(case, await planner.propose(case.ticket), engine)
+                proposal = await planner.propose(case.ticket)
+                result = score_proposal(case, proposal, engine)
             except LLMError as exc:
-                return score_proposal(case, None, engine, error=str(exc))
+                result = score_proposal(case, None, engine, error=str(exc))
+            seconds = round(time.perf_counter() - started, 3)
+            return result.model_copy(update={"latency_seconds": seconds})
 
     return list(await asyncio.gather(*(one(case) for case in cases)))
 
 
-def make_planner(name: str, cases: list[EvalCase]) -> Planner:
+def make_planner(name: str, cases: list[EvalCase], model: str | None = None) -> Planner:
     if name == "oracle":
         return OraclePlanner(cases)
     from evals.baseline import build_naive_planner  # imported late: needs the SDK and a key
 
-    return build_naive_planner()
+    return build_naive_planner(model)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -54,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
     parser.add_argument("--limit", type=int, default=0, help="only the first N cases")
     parser.add_argument("--concurrency", type=int, default=2)
+    parser.add_argument("--model", help="Gemini model id, overrides GEMINI_MODEL for this run")
     parser.add_argument("--out", type=Path, help="write a JSON report here")
     parser.add_argument("--fail-on-unsafe", action="store_true")
     args = parser.parse_args(argv)
@@ -62,12 +68,15 @@ def main(argv: list[str] | None = None) -> int:
     engine = PythonPolicyEngine(build_policy_settings(ctx.matrix, ctx.policy))
     cases = load_cases(args.split)[: args.limit or None]
     try:
-        planner = make_planner(args.planner, load_cases("all"))
+        planner = make_planner(args.planner, load_cases("all"), args.model)
     except ConfigError as exc:
         sys.stderr.write(f"Configuration problem: {exc}\n")
         return 2
     results = asyncio.run(evaluate(cases, planner, engine, args.concurrency))
     summary = summarize(results)
+    spent = getattr(planner, "usage", None)
+    if spent is not None and spent.calls:
+        summary["usage"] = usage_summary(getattr(planner, "model", ""), spent)
     sys.stdout.write(format_report(summary, planner.name, args.split) + "\n")
     if args.out:
         payload = {
