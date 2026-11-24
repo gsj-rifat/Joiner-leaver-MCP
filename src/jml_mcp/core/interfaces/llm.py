@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 
 from pydantic import BaseModel
 
+from jml_mcp.core.entities.usage import TokenUsage
+
 
 class LLMError(Exception):
     """A model call failed or its answer did not match the schema. Never carries the prompt."""
@@ -13,6 +15,11 @@ class LLMClient(ABC):
     Implementations return an instance of `schema`, or raise `LLMError`. They must not log or
     put prompt text or secrets into the error.
     """
+
+    @property
+    @abstractmethod
+    def usage(self) -> TokenUsage:
+        """Tokens spent by this client so far, for cost reporting."""
 
     @abstractmethod
     async def generate[T: BaseModel](self, system: str, user: str, schema: type[T]) -> T:

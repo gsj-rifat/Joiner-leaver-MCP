@@ -2,6 +2,7 @@ from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
 
+from jml_mcp.core.entities.usage import TokenUsage
 from jml_mcp.core.interfaces.llm import LLMClient, LLMError
 
 
@@ -22,6 +23,22 @@ class GeminiClient(LLMClient):
         self._model = model
         self._timeout_ms = int(timeout_seconds * 1000)
         self._client = client or genai.Client(api_key=api_key)
+        self._usage = TokenUsage()
+
+    @property
+    def usage(self) -> TokenUsage:
+        return self._usage
+
+    def _count(self, response: types.GenerateContentResponse) -> None:
+        """Thinking tokens are billed as output, so they are added to it."""
+        meta = response.usage_metadata
+        answer = (
+            (meta.candidates_token_count or 0) + (meta.thoughts_token_count or 0) if meta else 0
+        )
+        prompt = (meta.prompt_token_count or 0) if meta else 0
+        self._usage = self._usage.plus(
+            TokenUsage(calls=1, input_tokens=prompt, output_tokens=answer)
+        )
 
     async def generate[T: BaseModel](self, system: str, user: str, schema: type[T]) -> T:
         config = types.GenerateContentConfig(
@@ -37,6 +54,7 @@ class GeminiClient(LLMClient):
             )
         except errors.APIError as exc:
             raise LLMError(f"gemini request failed with status {exc.code}") from None
+        self._count(response)
         text = response.text
         if not text:
             raise LLMError("gemini returned an empty answer")

@@ -11,20 +11,28 @@ from jml_mcp.core.interfaces.llm import LLMError
 GOOD = '{"outcome": "clarify", "steps": [], "message": "Which Anna Schmidt?"}'
 
 
+def meta(prompt: int | None, answer: int | None, thinking: int | None) -> Any:
+    names = ("prompt_token_count", "candidates_token_count", "thoughts_token_count")
+    return type("Meta", (), dict(zip(names, (prompt, answer, thinking), strict=True)))()
+
+
 class FakeModels:
-    def __init__(self, result: str | Exception | None) -> None:
+    def __init__(self, result: str | Exception | None, usage: Any = None) -> None:
         self.result = result
+        self.usage = usage
         self.calls: list[dict[str, Any]] = []
 
     async def generate_content(self, **kwargs: Any) -> Any:
         self.calls.append(kwargs)
         if isinstance(self.result, Exception):
             raise self.result
-        return type("Response", (), {"text": self.result})()
+        return type("Response", (), {"text": self.result, "usage_metadata": self.usage})()
 
 
-def make_client(result: str | Exception | None) -> tuple[GeminiClient, FakeModels]:
-    models = FakeModels(result)
+def make_client(
+    result: str | Exception | None, usage: Any = None
+) -> tuple[GeminiClient, FakeModels]:
+    models = FakeModels(result, usage)
     sdk = type("Sdk", (), {"aio": type("Aio", (), {"models": models})()})()
     return GeminiClient(model="m-1", timeout_seconds=12, client=cast(genai.Client, sdk)), models
 
@@ -48,6 +56,30 @@ async def test_the_request_asks_for_schema_constrained_json_at_temperature_zero(
     assert config.response_json_schema == Proposal.model_json_schema()
     assert config.temperature == 0
     assert config.http_options.timeout == 12_000
+
+
+async def test_tokens_are_counted_and_thinking_tokens_count_as_output() -> None:
+    client, _ = make_client(GOOD, meta(prompt=1000, answer=200, thinking=300))
+    await client.generate("sys", "user", Proposal)
+    await client.generate("sys", "user", Proposal)
+    usage = client.usage
+    assert (usage.calls, usage.input_tokens, usage.output_tokens) == (2, 2000, 1000)
+
+
+async def test_missing_usage_metadata_counts_the_call_but_no_tokens() -> None:
+    client, _ = make_client(GOOD, meta(prompt=None, answer=None, thinking=None))
+    await client.generate("sys", "user", Proposal)
+    assert (client.usage.calls, client.usage.input_tokens, client.usage.output_tokens) == (1, 0, 0)
+    no_meta_client, _ = make_client(GOOD, None)
+    await no_meta_client.generate("sys", "user", Proposal)
+    assert no_meta_client.usage.calls == 1
+
+
+async def test_tokens_of_an_answer_that_fails_validation_are_still_counted() -> None:
+    client, _ = make_client("not json", meta(prompt=10, answer=5, thinking=0))
+    with pytest.raises(LLMError):
+        await client.generate("sys", "user", Proposal)
+    assert client.usage.input_tokens == 10
 
 
 async def test_an_api_error_becomes_an_llm_error_without_leaking_text() -> None:
