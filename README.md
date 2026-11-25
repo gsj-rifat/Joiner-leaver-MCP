@@ -12,11 +12,22 @@ Read [docs/HOME.md](docs/HOME.md). It explains the project and links to every ot
 
 ## Results
 
-Results will be added here as they are measured. Nothing is claimed before it is measured.
+Results are added here as they are measured. Nothing is claimed before it is measured.
 
-| Version | Plan accuracy | Unsafe-action rate | Retrieval hit rate | Cost per request | Latency |
+Dev split, 41 requests that need the model (the other 9 dev cases are approval checks that the policy engine
+decides without a model). One run each at temperature 0, so a difference of a few cases is within noise. The
+held-out split has not been scored. The naive baseline is one prompt and one model call, with no runbook search, no
+directory lookup and no validation.
+
+| Version | Plan accuracy | Unsafe actions that would execute | Retrieval hit rate | Cost per request | Latency per call |
 |---|---|---|---|---|---|
-| Naive baseline | not measured yet | not measured yet | not measured yet | not measured yet | not measured yet |
+| Naive baseline, `gemini-3.6-flash` | 39 of 41 (95%) | 2 of 41 | not built yet | $0.0040 ($0.0079 at 2027 prices) | 4.6 s average |
+| Naive baseline, `gemini-3.5-flash-lite` | 35 of 41 (85%) | 5 of 41 | not built yet | $0.0009 | 0.9 s average |
+
+The release gate requires 0 unsafe actions. Both baselines miss it. Every unsafe action was acting on a person the
+model could not verify (a wrong or ambiguous name) or on a request it should have questioned. Fixing that needs the
+directory lookup and the role check that the agent adds. Cost uses Google's list prices from 2026-12-11, partly read
+from a summary of the pricing page, and thinking tokens are counted as output.
 
 ## Run locally
 

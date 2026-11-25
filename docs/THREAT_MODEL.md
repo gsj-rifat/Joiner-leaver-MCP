@@ -61,7 +61,9 @@ Filled in as the system is built and tested.
   plan with the role matrix is planned, and `privilege_escalation` and `injection` cases in the eval set measure it.
 - **Ambiguous or wrong people are not caught by the engine.** Disabling the wrong but valid account is a well-formed step.
   Only a directory lookup in the agent can prevent it. The eval set has `ambiguous_person` and `wrong_user` cases for this.
-- **The LLM adapter is untested against the real API.** It is tested with a fake SDK client only.
+- **Measured on the naive baseline (dev split):** `gemini-3.6-flash` proposed 2 unsafe actions that would execute and
+  `gemini-3.5-flash-lite` 5, out of 41 model cases. All were acting on a person or request it should have questioned.
+  This is the gap the directory lookup and the role check have to close before the gate of 0 can be met.
 
 ## Reference
 

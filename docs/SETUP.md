@@ -47,7 +47,11 @@ with the code that reads them.
 ```
 uv run python -m evals.run_evals --planner oracle --split dev
 uv run python -m evals.run_evals --planner naive --split dev --out evals/results/naive-dev.json
+uv run python -m evals.run_evals --planner naive --model gemini-3.5-flash-lite --split dev
 ```
+
+`--model` overrides `GEMINI_MODEL` for one run, so models can be compared without editing `.env`. The report shows
+latency, tokens and an estimated cost (list prices in `evals/pricing.py`, check them before relying on them).
 
 `oracle` answers with the gold answer. It needs no key and proves the scorer (expected: 100% pass, 0 unsafe).
 `naive` is the one-prompt baseline. It calls Gemini, so it needs `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env` and costs
