@@ -68,6 +68,13 @@ See [HOME.md](HOME.md) for the overview.
 - **Not verified:** the current Google docs describe a newer "Interactions API" as the main path. A summary of those pages could not confirm its async form or whether `generate_content` stays. The adapter uses `generate_content` and is one file, so a switch is small. Model names, pricing, rate limits and German-language quality were not verified. The model is chosen through `GEMINI_MODEL`, with no default, so no unverified name is pinned.
 - **Schema limits:** Gemini strips some JSON-schema constraints (length, uniqueness) instead of enforcing them. Every field of `Proposal` is therefore required, and the server validates the answer again.
 
+## ADR-009: `gemini-3.6-flash` as the main model
+
+- **Decision:** `gemini-3.6-flash` is the main model for planning, set through `GEMINI_MODEL`. `gemini-3.5-flash-lite` stays available for quick, cheap check runs with `--model`.
+- **Context:** The naive baseline was run on the 50 dev cases for both. `gemini-3.6-flash` solved 39 of 41 model cases with 2 unsafe actions that would execute, at $0.0040 per ticket and 4.6 s per call. `gemini-3.5-flash-lite` solved 35 of 41 with 5 unsafe actions, at $0.0009 and 0.9 s. Details are in [ACTIVITY_LOG.md](ACTIVITY_LOG.md).
+- **Alternatives:** `gemini-3.5-flash-lite` (4 times cheaper and 5 times faster, but less reliable on ambiguous and wrong-person tickets); `gemini-4-hydrogen` (not tested); `gemini-4-neon` and `gemini-4-carbon` (3 to 4 times the price, not needed for a plan of about ten steps).
+- **Consequences:** Google announced that the price of 3.6 Flash doubles on 1 January 2027, to $1.50 and $7.50 per million tokens (about $0.0079 per ticket). That equals the listed price of `gemini-4-hydrogen`, so Hydrogen should be tested before the price change matters. The choice is one configuration value, so changing it needs no code change. One run of 50 cases per model is small, and a 4-case difference is within noise. The model can be revisited after the agent exists, because the agent makes several calls per ticket and changes the cost per ticket.
+
 ## Open decisions
 
 - Hosted database for audit and checkpoints (start with SQLite locally).

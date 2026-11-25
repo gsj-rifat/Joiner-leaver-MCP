@@ -4,7 +4,7 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-Pick the main model (see the comparison below) and start the Jira adapter and the server skeleton with read tools.
+The main model is `gemini-3.6-flash` (ADR-009). Next: the Jira adapter and the server skeleton with read tools.
 The naive baseline is measured on the dev split for two models. The held-out split is scored once, at the end.
 
 ## Naive baseline, dev split (2026-12-11)
