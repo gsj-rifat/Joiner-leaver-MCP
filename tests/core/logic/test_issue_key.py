@@ -26,8 +26,8 @@ def test_normal_keys_are_accepted(key: str) -> None:
         "HR-1/../x",
         "HR-1?x=1",
         "http://evil.example/HR-1",
-        "ＨＲ-1",  # full width letters
-        "HR-١",  # Arabic-Indic digit
+        "\uff28\uff32-1",  # full width letters
+        "HR-\u0661",  # Arabic-Indic digit
     ],
 )
 def test_anything_else_is_rejected(key: str) -> None:
