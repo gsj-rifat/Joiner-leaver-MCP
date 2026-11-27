@@ -3,7 +3,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from jml_mcp.adapters.files.yaml_config import load_org_policy, load_role_matrix
+from jml_mcp.adapters.files.yaml_config import (
+    load_org_policy,
+    load_role_matrix,
+    load_tickets,
+)
 from jml_mcp.core.logic.settings_builder import build_policy_settings
 
 CONFIG = Path(__file__).resolve().parents[2] / "config"
@@ -69,3 +73,21 @@ def test_yaml_is_read_with_safe_load(tmp_path: Path) -> None:
     path.write_text("!!python/object/apply:os.getcwd []\n", encoding="utf-8")
     with pytest.raises(Exception, match="python/object"):
         load_org_policy(path)
+
+
+def test_demo_tickets_load_and_have_unique_keys() -> None:
+    tickets = load_tickets(CONFIG / "demo_tickets.yaml")
+    keys = [ticket.issue_key for ticket in tickets]
+    assert keys == ["HR-101", "HR-102", "HR-103"]
+    assert all(ticket.created.tzinfo is not None for ticket in tickets)
+
+
+def test_a_ticket_file_with_an_unknown_field_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "tickets.yaml"
+    path.write_text(
+        "- issue_key: HR-1\n  summary: s\n  description: d\n  status: Open\n"
+        "  reporter_id: r\n  created: 2026-12-01T08:00:00+00:00\n  approved: true\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValidationError):
+        load_tickets(path)
