@@ -1,3 +1,5 @@
+import pytest
+
 from jml_mcp.core.logic.ticket_text import clean_ticket_text
 
 
@@ -17,6 +19,28 @@ def test_invisible_and_control_characters_are_removed() -> None:
     assert clean_ticket_text(zero_width, 100) == "ignore"
     assert clean_ticket_text(bidi, 100) == "abcdef"
     assert clean_ticket_text(nul_and_bell, 100) == "xyz"
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "\ufe0f",  # variation selector
+        "\U000e0101",  # variation selector supplement
+        "\u180b",  # Mongolian free variation selector
+        "\u034f",  # combining grapheme joiner
+        "\u3164",  # Hangul filler
+        "\uffa0",  # halfwidth Hangul filler
+        "\u2800",  # braille blank
+        "\U000e0041",  # tag character, a format character
+        "\u0378",  # unassigned code point
+    ],
+)
+def test_other_invisible_characters_are_removed(hidden: str) -> None:
+    assert clean_ticket_text(f"a{hidden}b", 100) == "ab"
+
+
+def test_unicode_line_and_paragraph_separators_become_newlines() -> None:
+    assert clean_ticket_text("a\u2028b\u2029c", 100) == "a\nb\nc"
 
 
 def test_text_is_normalised_to_nfc() -> None:
