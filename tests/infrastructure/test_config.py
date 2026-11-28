@@ -1,9 +1,14 @@
+from pathlib import Path
+
 import pytest
+from fastmcp import Client
 from pydantic import SecretStr
 
 from jml_mcp.core.logic.settings_builder import ConfigError
 from jml_mcp.infrastructure.config import Settings
-from jml_mcp.infrastructure.container import build_llm_client
+from jml_mcp.infrastructure.container import build_app, build_llm_client
+
+CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
 
 def make(**env: str) -> Settings:
@@ -54,3 +59,20 @@ def test_a_configured_client_is_built_without_network_access(
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     monkeypatch.setenv("GEMINI_MODEL", "some-model")
     assert build_llm_client(make()).__class__.__name__ == "GeminiClient"
+
+
+def test_server_settings_default_to_local_and_in_memory() -> None:
+    settings = make()
+    assert (settings.ticket_backend, settings.mcp_host, settings.mcp_port) == (
+        "memory",
+        "127.0.0.1",
+        8000,
+    )
+
+
+async def test_the_wired_app_serves_the_demo_tickets() -> None:
+    app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
+    async with Client(app) as client:
+        result = await client.call_tool("get_request", {"issue_key": "HR-101"})
+    assert result.structured_content is not None
+    assert result.structured_content["reporter_id"] == "acc-keller"
