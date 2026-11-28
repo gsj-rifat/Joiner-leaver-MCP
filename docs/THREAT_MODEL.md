@@ -25,8 +25,8 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 | 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. Not wired into a server yet |
 | 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match). The allowlist config source is not written yet |
 | 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
-| 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check implemented. Validation of tool inputs is planned |
-| 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Planned |
+| 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, and strict issue key check in `get_request`. Validation of the other tool inputs is planned |
+| 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Partly: `get_request` cleans and caps ticket text and returns it as data, and its description says so. The prompt side is planned with the agent |
 | 7 | Idempotency key per step | Server code | Partly: the key function exists. Enforcement in the executor is planned |
 | 8 | Least-privilege Graph permissions on a dedicated app registration | Azure configuration | Planned |
 | 9 | Secrets only in Key Vault or environment. Personal fields redacted in traces | Configuration and logging | Planned |
@@ -68,3 +68,9 @@ Filled in as the system is built and tested.
 ## Reference
 
 OWASP MCP Security Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet
+- **Ticket text cleaning is hygiene, not a defence.** `clean_ticket_text` removes control, format, unassigned and a list of
+  known invisible characters, and caps the length. It cannot stop an instruction written in plain words, and the list of
+  invisible characters is a denylist that Unicode can outgrow. Stacked combining marks are not capped. Safety rests on the
+  policy engine and the human approval, never on this filter.
+- **The server has no inbound authentication yet.** It binds to `127.0.0.1` by default. Nothing may expose it before
+  authentication exists.

@@ -75,6 +75,13 @@ See [HOME.md](HOME.md) for the overview.
 - **Alternatives:** `gemini-3.5-flash-lite` (4 times cheaper and 5 times faster, but less reliable on ambiguous and wrong-person tickets); `gemini-4-hydrogen` (not tested); `gemini-4-neon` and `gemini-4-carbon` (3 to 4 times the price, not needed for a plan of about ten steps).
 - **Consequences:** Google announced that the price of 3.6 Flash doubles on 1 January 2027, to $1.50 and $7.50 per million tokens (about $0.0079 per ticket). That equals the listed price of `gemini-4-hydrogen`, so Hydrogen should be tested before the price change matters. The choice is one configuration value, so changing it needs no code change. One run of 50 cases per model is small, and a 4-case difference is within noise. The model can be revisited after the agent exists, because the agent makes several calls per ticket and changes the cost per ticket.
 
+## ADR-010: Fake ticket system and read tool before the real Jira adapter
+
+- **Decision:** The ticket system sits behind a `TicketProvider` interface. An in-memory fake with synthetic tickets comes first, with the FastMCP server and one read tool, `get_request`, built on it. The real Jira adapter follows once the owner has a Jira site and the REST shapes are verified.
+- **Context:** No Jira site is set up, and the Jira REST documentation page could not be read when checked (it returned no text), so the response shapes of the issue and changelog endpoints are unverified. The interface, the key validation, the text cleaning and the server wiring do not depend on them.
+- **Alternatives:** Write the Jira adapter now from memory of the API (risks wrong shapes with no way to test them); wait for a Jira site before any server work (blocks everything for no reason).
+- **Consequences:** The tool layer, error handling and server are tested end to end in memory, including over HTTP. The real adapter becomes one more implementation of the same interface, and its contract can be tested against the fake. `get_request` returns the ticket, not a normalised `Request`, because the fields are free text and the planner extracts them. FastMCP 4.2.8 is used (pinned below 5 in `pyproject.toml`, exact version in `uv.lock`). Its in-memory client and Streamable HTTP were verified by running them.
+
 ## Open decisions
 
 - Hosted database for audit and checkpoints (start with SQLite locally).

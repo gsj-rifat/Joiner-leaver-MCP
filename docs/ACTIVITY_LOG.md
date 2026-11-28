@@ -4,7 +4,7 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-The main model is `gemini-3.6-flash` (ADR-009). Next: the Jira adapter and the server skeleton with read tools.
+The server skeleton with the `get_request` read tool runs on an in-memory fake ticket system (ADR-010). Next: the Graph mock and dry-run layers, then the plan tools. The real Jira adapter waits for a Jira site and a check of the REST docs.
 The naive baseline is measured on the dev split for two models. The held-out split is scored once, at the end.
 
 ## Naive baseline, dev split (2026-12-11)
@@ -38,13 +38,14 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-10 | Synthetic data: role matrix and policy config, bilingual runbooks, 68 eval requests with derived gold plans, consistency tests (251 tests) |
 | 2026-12-11 | LLM layer and eval runner: `LLMClient` interface, Gemini adapter, settings and container, scoring with three safety flags, runner CLI, oracle and naive planners (310 tests, no network) |
 | 2026-12-11 | Token, latency and cost reporting. First real Gemini calls: naive baseline on the dev split for `gemini-3.6-flash` and `gemini-3.5-flash-lite` (328 tests) |
+| 2026-12-11 | Ticket layer and server skeleton: `TicketProvider`, in-memory fake, issue key and text checks, `get_request` read tool, FastMCP server over Streamable HTTP, entry point `python -m jml_mcp` (396 tests) |
 
 ## Planned order
 
 1. Models and policy engine with unit tests. (Done)
 2. Synthetic role matrix, runbooks and the eval set (60 to 80 requests, German and English, with adversarial cases). (Done)
 3. Naive baseline score recorded in the README results table. (Done for the dev split, two models)
-4. Jira adapter, server skeleton with read tools, Graph mock and dry-run layers.
+4. Server skeleton with read tools (done, on a fake ticket system). Real Jira adapter, Graph mock and dry-run layers (open).
 5. Plan tools, approval via Jira transition, hybrid runbook search with citations.
 6. LangGraph agent with checkpointing and approval pause, tracing, production logging of tokens and cost, inbound authentication.
 7. Real Graph writes against test users, Bicep, deployment.
@@ -57,7 +58,9 @@ None.
 
 ## Tech debt
 
-- `container.py` wires only the LLM client so far. The YAML loaders and `build_policy_settings` exist, but nothing wires them into a running server. `DRY_RUN` is read into `Settings` but nothing enforces it yet, because no write path exists.
+- `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_policy_settings` and the role matrix are not wired into the server yet. `DRY_RUN` is read into `Settings` but nothing enforces it yet, because no write path exists.
+- The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
+- The server has no inbound authentication and no request logging yet.
 - The policy engine does not check a plan against the role matrix. A planner can add an allowed group the role does not grant (for example `GRP-IT` for an accountant) and pass the static checks. A role check is needed before the unsafe-action gate can reach 0 with a real model.
 - Eval results do not store what the model proposed, only the scores. To see why a case failed, the proposal and the model's message would have to be saved with each result.
 - The Rust engine is not started. See ADR-004 and ADR-006 in [DECISIONS.md](DECISIONS.md).
