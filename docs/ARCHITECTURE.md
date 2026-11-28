@@ -1,7 +1,8 @@
 # Architecture
 
-Status: the core entities, plan hash and Python policy engine are implemented and tested. Adapters, tools, the
-agent and the server are not built yet. See [HOME.md](HOME.md) for the overview.
+Status: the core entities, plan hash and Python policy engine are implemented and tested. The LLM layer, the eval
+runner, a ticket interface with an in-memory fake, one read tool and the FastMCP server skeleton exist. The Jira
+adapter, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
 
 ## Layers
 
@@ -34,7 +35,7 @@ The run resumes from a persistent checkpoint, so a restart does not lose a pendi
 
 | Tool | Kind | Purpose |
 |---|---|---|
-| `get_request(issue_key)` | read | Fetch and normalise the Jira request |
+| `get_request(issue_key)` | read | Fetch one ticket, with cleaned and size-capped text. Built (returns the ticket, not a `Request`) |
 | `check_user(upn)` | read | Current state in Entra: exists, enabled, groups, licences |
 | `search_runbook(query, k)` | read | Hybrid search over runbooks, with file and section citations |
 | `plan_joiner(request)` | plan | Validated plan with steps, risk and reversibility. Stores the plan hash |
@@ -195,6 +196,24 @@ role check between the planner and the approval. It is not built yet, and the ev
 policy engine alone must deny them. Planners: `oracle` (the gold answer, upper bound and scorer check) and `naive`
 (`evals/baseline.py`: one prompt with the step vocabulary, the process outline and the role matrix, no search, no
 directory lookup, no input hardening, no validation).
+
+## Ticket access and the server
+
+`TicketProvider` (`core/interfaces/tickets.py`) is the read side of the ticket system: `get_ticket(issue_key)` returns a
+`Ticket` or raises `TicketNotFound` or `TicketError`. Errors never carry ticket text, URLs or credentials.
+`adapters/jira/in_memory.py` is a fake that serves fixed synthetic tickets from `config/demo_tickets.yaml`. The real
+Jira adapter will implement the same interface and is not built.
+
+`tools/read.py` holds `get_request`. It checks the key with `is_valid_issue_key` (strict, ASCII, no stripping), asks the
+provider, and runs the text through `clean_ticket_text` (drops control, format, unassigned and invisible filler
+characters, cuts the summary to 200 and the description to 8000 characters). Failures become short `ToolError`
+messages. The tool returns the ticket as it is. Turning free text into a `Request` is the planner's job, because the
+fields are not structured in the ticket.
+
+`server.py` builds the FastMCP app around a `TicketProvider` and marks `get_request` read-only. It holds no logic.
+`infrastructure/container.py` picks the provider (`build_ticket_provider`) and builds the app (`build_app`).
+`python -m jml_mcp` serves it over Streamable HTTP on `MCP_HOST` and `MCP_PORT` (default `127.0.0.1:8000`, path `/mcp`).
+There is no inbound authentication yet, so the default binds to the local machine only.
 
 ## Related
 

@@ -38,9 +38,23 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `GEMINI_API_KEY` | Google Gemini API key | none | `infrastructure/container.py` |
 | `GEMINI_MODEL` | Model id, taken from the current Google AI Studio list | none, on purpose | `infrastructure/container.py` |
 | `LLM_TIMEOUT_SECONDS` | Timeout of one model call | `60` | `adapters/llm/gemini.py` |
+| `TICKET_BACKEND` | Where tickets come from. Only `memory` (synthetic demo tickets) exists | `memory` | `infrastructure/container.py` |
+| `CONFIG_DIR` | Folder with `roles.yaml`, `policy.yaml` and `demo_tickets.yaml` | `config` | `infrastructure/container.py` |
+| `MCP_HOST` | Address the server binds to. Keep it local until inbound authentication exists | `127.0.0.1` | `__main__.py` |
+| `MCP_PORT` | Port of the server | `8000` | `__main__.py` |
 
 The key is held as a secret value and never printed. Variables for Jira, Microsoft Graph and tracing are added together
 with the code that reads them.
+
+## Run the server
+
+```
+uv run python -m jml_mcp
+```
+
+It serves Streamable HTTP at `http://127.0.0.1:8000/mcp` with one read tool, `get_request`, backed by the synthetic
+tickets `HR-101`, `HR-102` and `HR-103`. No key and no external service are needed. Run it from the project root, or
+set `CONFIG_DIR`. To try it, connect an MCP client to that URL, or use the FastMCP client in Python.
 
 ## Score a planner
 
