@@ -54,7 +54,10 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 
 ## Work in progress
 
-None.
+Policy hardening, before any write tool exists. Done: plans reject dependency cycles, and `Step.params` is read-only
+(the hash input is unchanged, the pinned vector still passes). Next: allowlists for licences, usage location and
+sub-task topics, then a role-scoped group check. Also open: key format checks on `Ticket` and the ticket providers,
+`proposal` and `message` in eval results, the threat model header, and mypy over all of `src/` and `evals/` in CI.
 
 ## Tech debt
 
