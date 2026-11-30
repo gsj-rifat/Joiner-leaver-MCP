@@ -1,6 +1,9 @@
 import hashlib
 from datetime import UTC, datetime
 
+import pytest
+from pydantic import ValidationError
+
 from jml_mcp.core.entities.plan import Plan, StepKind, StepStatus
 from jml_mcp.core.logic.idempotency import idempotency_key
 from jml_mcp.core.logic.plan_hash import plan_hash
@@ -65,17 +68,35 @@ def test_issue_key_changes_hash(make_plan: PlanFactory) -> None:
     assert plan_hash(make_plan()) != plan_hash(make_plan(issue_key="JML-2"))
 
 
+def test_role_changes_hash(make_plan: PlanFactory) -> None:
+    accounting = plan_hash(make_plan(role="accounting"))
+    assert accounting != plan_hash(make_plan(role="sales"))
+    assert accounting != plan_hash(make_plan())
+
+
+def test_a_plan_has_no_role_unless_one_is_given(make_plan: PlanFactory) -> None:
+    assert make_plan().role is None
+    assert make_plan(role="sales").role == "sales"
+
+
+def test_an_empty_role_is_rejected(make_plan: PlanFactory) -> None:
+    with pytest.raises(ValidationError):
+        make_plan(role="")
+
+
 def test_golden_vector_pins_the_algorithm() -> None:
     """Any other implementation (the Rust engine) must produce this exact hash.
 
     Canonical form: JSON with sorted keys, no whitespace, UTF-8 (no \\u escapes), step status,
-    plan id and creation time left out. Do not change the expected value without an ADR.
+    plan id and creation time left out. The role is part of it (ADR-006, amended when the role
+    check was added). Do not change the expected value without an ADR.
     """
     plan = Plan.model_validate(
         {
             "plan_id": "p-golden",
             "issue_key": "JML-42",
             "type": "joiner",
+            "role": "accounting",
             "created_at": CREATED_AT,
             "steps": [
                 {
@@ -99,14 +120,14 @@ def test_golden_vector_pins_the_algorithm() -> None:
         }
     )
     canonical = (
-        '{"issue_key":"JML-42","steps":['
+        '{"issue_key":"JML-42","role":"accounting","steps":['
         '{"depends_on":[],"id":"s1","kind":"create_user","params":{},"reversible":true,'
         '"risk":"low","target":"anna.beispiel@test.example.com"},'
         '{"depends_on":["s1"],"id":"s2","kind":"add_group",'
         '"params":{"group":"Accounting","note":"Büro"},"reversible":true,'
         '"risk":"medium","target":"anna.beispiel@test.example.com"}],"type":"joiner"}'
     )
-    expected = "fac45e63939fd3712a4a2ae1ad1aa944e28c34e6c5b7d799dbc8d63ba06b4979"
+    expected = "f296e335f1eca3fd1f9cbcbb8444ecd8d9adee4eba7ddebe3a2c9217921836a2"
     assert hashlib.sha256(canonical.encode("utf-8")).hexdigest() == expected
     assert plan_hash(plan) == expected
 

@@ -63,6 +63,7 @@ class Plan(FrozenModel):
     plan_id: str = Field(min_length=1)
     issue_key: str = Field(min_length=1)
     type: RequestType
+    role: str | None = Field(default=None, min_length=1)  # set by the server, part of the hash
     steps: tuple[Step, ...]
     created_at: datetime
 
