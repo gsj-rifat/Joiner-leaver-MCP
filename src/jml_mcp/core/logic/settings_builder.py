@@ -1,5 +1,5 @@
 from jml_mcp.core.entities.config import OrgPolicy, RoleMatrix
-from jml_mcp.core.entities.policy import PolicySettings
+from jml_mcp.core.entities.policy import PolicySettings, RoleGrant
 
 
 class ConfigError(ValueError):
@@ -9,7 +9,7 @@ class ConfigError(ValueError):
 def build_policy_settings(
     matrix: RoleMatrix, policy: OrgPolicy, dry_run: bool = True
 ) -> PolicySettings:
-    """Derive engine settings. The group allowlist is exactly what the role matrix grants."""
+    """Derive engine settings: the allowlist is the union of the roles, each role keeps its row."""
     allowlist = matrix.group_allowlist
     clash = allowlist & set(policy.never_assignable)
     if clash:
@@ -17,6 +17,10 @@ def build_policy_settings(
     return PolicySettings(
         allowed_approvers=frozenset(policy.allowed_approvers),
         group_allowlist=allowlist,
+        role_grants={
+            name: RoleGrant(groups=frozenset(role.groups), license=role.license)
+            for name, role in matrix.roles.items()
+        },
         upn_domain=policy.upn_domain,
         dry_run=dry_run,
         approved_status=policy.approved_status,

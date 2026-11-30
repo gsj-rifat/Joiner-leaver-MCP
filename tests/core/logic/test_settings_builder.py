@@ -35,6 +35,14 @@ def test_settings_carry_policy_values() -> None:
     assert settings.approved_status == "Approved"
 
 
+def test_settings_grant_each_role_exactly_its_own_groups_and_licence() -> None:
+    grants = build_policy_settings(make_matrix(), make_policy()).role_grants
+    assert set(grants) == {"a", "b"}
+    assert grants["a"].groups == {"GRP-A", "GRP-All"}
+    assert grants["b"].groups == {"GRP-B", "GRP-All"}
+    assert grants["a"].license == "SKU"
+
+
 def test_settings_default_to_dry_run_and_can_go_live_explicitly() -> None:
     assert build_policy_settings(make_matrix(), make_policy()).dry_run is True
     assert build_policy_settings(make_matrix(), make_policy(), dry_run=False).dry_run is False
