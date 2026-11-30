@@ -1,8 +1,11 @@
+from collections.abc import Mapping
 from datetime import datetime
 from enum import StrEnum
+from graphlib import CycleError, TopologicalSorter
+from types import MappingProxyType
 from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_serializer, field_validator, model_validator
 
 from .base import FrozenModel
 from .request import RequestType
@@ -39,11 +42,21 @@ class Step(FrozenModel):
     id: str = Field(min_length=1)
     kind: StepKind
     target: str = Field(min_length=1)
-    params: dict[str, str] = Field(default_factory=dict)
+    params: Mapping[str, str] = Field(default_factory=dict)
     reversible: bool
     risk: Risk
     depends_on: tuple[str, ...] = ()
     status: StepStatus = StepStatus.PENDING
+
+    @field_validator("params")
+    @classmethod
+    def _freeze_params(cls, value: Mapping[str, str]) -> Mapping[str, str]:
+        """A read-only copy, so a step cannot change after it was hashed and approved."""
+        return MappingProxyType(dict(value))
+
+    @field_serializer("params")
+    def _dump_params(self, value: Mapping[str, str]) -> dict[str, str]:
+        return dict(value)
 
 
 class Plan(FrozenModel):
@@ -63,4 +76,8 @@ class Plan(FrozenModel):
                 raise ValueError(f"step {step.id} depends on itself")
             if not set(step.depends_on) <= set(ids):
                 raise ValueError(f"step {step.id} has an unknown dependency")
+        try:
+            TopologicalSorter({step.id: step.depends_on for step in self.steps}).prepare()
+        except CycleError:
+            raise ValueError("steps depend on each other in a cycle") from None
         return self

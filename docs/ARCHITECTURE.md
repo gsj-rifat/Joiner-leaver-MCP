@@ -104,8 +104,8 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | Model | Fields |
 |---|---|
 | `Request` | `issue_key`, `type` (joiner, leaver), `person_name`, `upn`, `role`, `manager_upn`, `start_date`, `end_date`, `requester_id`, `raw_text` |
-| `Step` | `id`, `kind`, `target`, `params`, `reversible`, `risk`, `depends_on`, `status` (pending, done, failed, rolled_back) |
-| `Plan` | `plan_id`, `issue_key`, `type`, `steps`, `created_at`. Rejects duplicate step ids, self dependencies and unknown dependencies |
+| `Step` | `id`, `kind`, `target`, `params` (a read-only copy, so a step cannot change after it was hashed), `reversible`, `risk`, `depends_on`, `status` (pending, done, failed, rolled_back) |
+| `Plan` | `plan_id`, `issue_key`, `type`, `steps`, `created_at`. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
 | `PolicySettings` | `allowed_approvers`, `group_allowlist`, `upn_domain`, `dry_run` (default true), `approved_status` (default "Approved") |

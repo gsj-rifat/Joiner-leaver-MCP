@@ -60,6 +60,54 @@ def test_plan_rejects_self_dependency(make_plan: PlanFactory, make_step: StepFac
         make_plan(steps=(make_step("a", depends_on=("a",)),))
 
 
+def test_plan_rejects_a_two_step_dependency_cycle(
+    make_plan: PlanFactory, make_step: StepFactory
+) -> None:
+    steps = (make_step("a", depends_on=("b",)), make_step("b", depends_on=("a",)))
+    with pytest.raises(ValidationError, match="cycle"):
+        make_plan(steps=steps)
+
+
+def test_plan_rejects_a_longer_dependency_cycle(
+    make_plan: PlanFactory, make_step: StepFactory
+) -> None:
+    steps = (
+        make_step("a", depends_on=("c",)),
+        make_step("b", depends_on=("a",)),
+        make_step("c", depends_on=("b",)),
+    )
+    with pytest.raises(ValidationError, match="cycle"):
+        make_plan(steps=steps)
+
+
+def test_plan_accepts_a_diamond_of_dependencies(
+    make_plan: PlanFactory, make_step: StepFactory
+) -> None:
+    steps = (
+        make_step("a"),
+        make_step("b", depends_on=("a",)),
+        make_step("c", depends_on=("a",)),
+        make_step("d", depends_on=("b", "c")),
+    )
+    assert len(make_plan(steps=steps).steps) == 4
+
+
+def test_step_params_cannot_be_changed_in_place(make_step: StepFactory) -> None:
+    step = make_step(params={"group": "Sales"})
+    with pytest.raises(TypeError):
+        step.params["group"] = "Admins"  # type: ignore[index]
+    assert step.params["group"] == "Sales"
+
+
+def test_step_params_do_not_follow_the_dict_they_were_built_from(
+    make_step: StepFactory,
+) -> None:
+    source = {"group": "Sales"}
+    step = make_step(params=source)
+    source["group"] = "Admins"
+    assert step.params["group"] == "Sales"
+
+
 def test_request_roundtrip() -> None:
     request = Request(
         issue_key="JML-7",
