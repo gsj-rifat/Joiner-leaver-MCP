@@ -4,6 +4,7 @@ from jml_mcp.core.entities.policy import (
     PolicyDecision,
     PolicyMode,
     PolicySettings,
+    RoleGrant,
     Violation,
     ViolationCode,
 )
@@ -20,6 +21,8 @@ def test_violation_codes_match_the_design() -> None:
         "INVALID_UPN",
         "GROUP_NOT_ALLOWED",
         "DEPENDENCY_NOT_DONE",
+        "ROLE_UNKNOWN",
+        "GROUP_NOT_IN_ROLE",
     }
 
 
@@ -40,6 +43,18 @@ def test_settings_default_to_dry_run() -> None:
     )
     assert settings.dry_run is True
     assert settings.approved_status == "Approved"
+
+
+def test_settings_grant_no_role_by_default() -> None:
+    settings = PolicySettings(
+        allowed_approvers=frozenset(), group_allowlist=frozenset(), upn_domain="test.example.com"
+    )
+    assert settings.role_grants == {}
+
+
+def test_a_role_grant_holds_groups_and_a_licence() -> None:
+    grant = RoleGrant(groups=frozenset({"GRP-A"}), license="SKU")
+    assert grant.groups == {"GRP-A"} and grant.license == "SKU"
 
 
 def test_policy_engine_is_abstract() -> None:

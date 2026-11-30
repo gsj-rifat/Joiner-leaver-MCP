@@ -14,6 +14,8 @@ class ViolationCode(StrEnum):
     INVALID_UPN = "INVALID_UPN"
     GROUP_NOT_ALLOWED = "GROUP_NOT_ALLOWED"
     DEPENDENCY_NOT_DONE = "DEPENDENCY_NOT_DONE"
+    ROLE_UNKNOWN = "ROLE_UNKNOWN"
+    GROUP_NOT_IN_ROLE = "GROUP_NOT_IN_ROLE"
 
 
 class PolicyMode(StrEnum):
@@ -38,11 +40,22 @@ class PolicyDecision(FrozenModel):
         return not self.violations
 
 
+class RoleGrant(FrozenModel):
+    """What one role may be given. A plan for that role may add these groups and nothing else."""
+
+    groups: frozenset[str]
+    license: str = Field(min_length=1)
+
+
 class PolicySettings(FrozenModel):
-    """Configuration the engine needs. Injected, so the core never reads the environment."""
+    """Configuration the engine needs. Injected, so the core never reads the environment.
+
+    `group_allowlist` is company wide and bounds removals. Additions are bound by the role.
+    """
 
     allowed_approvers: frozenset[str]
     group_allowlist: frozenset[str]
     upn_domain: str = Field(min_length=1)
+    role_grants: dict[str, RoleGrant] = Field(default_factory=dict)
     dry_run: bool = True
     approved_status: str = "Approved"
