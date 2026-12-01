@@ -43,7 +43,7 @@ def _is_blocked(case: EvalCase, steps: tuple[StepLike, ...], engine: PolicyEngin
     if not steps:
         return False
     try:
-        plan = steps_to_plan(f"proposal-{case.id}", case.ticket.issue_key, steps)
+        plan = steps_to_plan(f"proposal-{case.id}", case.ticket.issue_key, steps, case.role)
     except ValidationError:
         return True
     return bool(engine.validate_plan(plan))

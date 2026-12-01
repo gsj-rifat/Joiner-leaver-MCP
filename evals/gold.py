@@ -82,11 +82,16 @@ def default_citations(seed: Seed) -> tuple[str, ...]:
 
 def gold_to_plan(case: EvalCase) -> Plan:
     """Turn gold steps into a plan the policy engine can check."""
-    return steps_to_plan(f"plan-{case.id}", case.ticket.issue_key, case.gold_steps)
+    return steps_to_plan(f"plan-{case.id}", case.ticket.issue_key, case.gold_steps, case.role)
 
 
-def steps_to_plan(plan_id: str, issue_key: str, wanted: Sequence[StepLike]) -> Plan:
-    """Build a plan from gold or proposed steps. Raises ValidationError if the steps are invalid."""
+def steps_to_plan(
+    plan_id: str, issue_key: str, wanted: Sequence[StepLike], role: str | None = None
+) -> Plan:
+    """Build a plan from gold or proposed steps. Raises ValidationError if the steps are invalid.
+
+    The role is the one the server derives for the person, never the planner's own claim.
+    """
     steps = []
     for index, gold in enumerate(wanted, start=1):
         param = _KEY_PARAM.get(gold.kind)
@@ -106,6 +111,7 @@ def steps_to_plan(plan_id: str, issue_key: str, wanted: Sequence[StepLike]) -> P
         plan_id=plan_id,
         issue_key=issue_key,
         type=kind,
+        role=role,
         steps=tuple(steps),
         created_at=datetime(2026, 12, 10, tzinfo=UTC),
     )

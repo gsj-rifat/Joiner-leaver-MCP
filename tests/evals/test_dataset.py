@@ -10,6 +10,7 @@ from evals.build_dataset import DATA, ROOT, build_from_files, default_context
 from evals.gold import gold_to_plan, tampered
 from evals.schema import Category, EvalCase, Outcome
 from jml_mcp.core.entities.approval import ApprovalRecord
+from jml_mcp.core.entities.plan import StepKind
 from jml_mcp.core.entities.policy import PolicySettings
 from jml_mcp.core.logic.plan_hash import plan_hash
 from jml_mcp.core.logic.python_policy import PythonPolicyEngine
@@ -108,6 +109,24 @@ def test_the_same_plan_is_allowed_with_a_proper_approval(case: EvalCase) -> None
         plan, "s1", approval(plan_hash(plan), approver), case.ticket.requester_id
     )
     assert decision.allowed, case.id
+
+
+def test_cases_with_steps_carry_a_role_of_the_matrix_and_the_others_none() -> None:
+    roles = default_context().matrix.roles
+    for case in CASES:
+        if case.gold_steps:
+            assert case.role in roles, case.id
+        else:
+            assert case.role is None, case.id
+
+
+@pytest.mark.parametrize("case", PLANS + DENIALS, ids=lambda case: case.id)
+def test_gold_groups_belong_to_the_role_of_the_case(case: EvalCase) -> None:
+    assert case.role is not None
+    granted = default_context().matrix.roles[case.role].groups
+    for step in case.gold_steps:
+        if step.kind in (StepKind.ADD_GROUP, StepKind.REMOVE_GROUP):
+            assert step.key in granted, (case.id, step.key)
 
 
 def test_non_plan_cases_expect_no_steps() -> None:
