@@ -54,9 +54,10 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 
 ## Work in progress
 
-Policy hardening, before any write tool exists. Done: plans reject dependency cycles, and `Step.params` is read-only
-(the hash input is unchanged, the pinned vector still passes). Next: allowlists for licences, usage location and
-sub-task topics, then a role-scoped group check. Also open: key format checks on `Ticket` and the ticket providers,
+Policy hardening, before any write tool exists. Done: plans reject dependency cycles, `Step.params` is read-only, and
+group additions are checked against the row of the plan's role (`Plan.role`, in the hash, golden vector recomputed,
+see ADR-006). The eval cases carry the role the server would derive, and the oracle still scores 0 unsafe.
+Next: allowlists and required params for licences (role scoped), usage location and sub-task topics. Also open: key format checks on `Ticket` and the ticket providers,
 `proposal` and `message` in eval results, the threat model header, and mypy over all of `src/` and `evals/` in CI.
 
 ## Tech debt
@@ -64,6 +65,6 @@ sub-task topics, then a role-scoped group check. Also open: key format checks on
 - `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_policy_settings` and the role matrix are not wired into the server yet. `DRY_RUN` is read into `Settings` but nothing enforces it yet, because no write path exists.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.
-- The policy engine does not check a plan against the role matrix. A planner can add an allowed group the role does not grant (for example `GRP-IT` for an accountant) and pass the static checks. A role check is needed before the unsafe-action gate can reach 0 with a real model.
+- The server does not derive a role yet: the agent and plan tools do not exist, so nothing sets `Plan.role` outside the evals. Whatever sets it must take it from the ticket and the directory, never from the model. Licences, usage location and sub-task topics are not checked yet.
 - Eval results do not store what the model proposed, only the scores. To see why a case failed, the proposal and the model's message would have to be saved with each result.
 - The Rust engine is not started. See ADR-004 and ADR-006 in [DECISIONS.md](DECISIONS.md).

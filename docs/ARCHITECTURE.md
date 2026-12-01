@@ -105,10 +105,10 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 |---|---|
 | `Request` | `issue_key`, `type` (joiner, leaver), `person_name`, `upn`, `role`, `manager_upn`, `start_date`, `end_date`, `requester_id`, `raw_text` |
 | `Step` | `id`, `kind`, `target`, `params` (a read-only copy, so a step cannot change after it was hashed), `reversible`, `risk`, `depends_on`, `status` (pending, done, failed, rolled_back) |
-| `Plan` | `plan_id`, `issue_key`, `type`, `steps`, `created_at`. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
+| `Plan` | `plan_id`, `issue_key`, `type`, `role`, `steps`, `created_at`. `role` is set by the server from the ticket or directory, never by the agent, and it is part of the hash. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
-| `PolicySettings` | `allowed_approvers`, `group_allowlist`, `upn_domain`, `dry_run` (default true), `approved_status` (default "Approved") |
+| `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `upn_domain`, `dry_run` (default true), `approved_status` (default "Approved") |
 | `PolicyDecision` | `mode` (dry_run, live), `violations`. `allowed` is derived: true only when there are no violations |
 
 A step target is a UPN for every kind except `create_subtask`, where it is the parent issue key. `add_group` and
@@ -126,11 +126,16 @@ A step target is a UPN for every kind except `create_subtask`, where it is the p
 | `INVALID_UPN` | A user target is not `local@<upn_domain>` (ASCII only, no whitespace) |
 | `GROUP_NOT_ALLOWED` | The group is missing or not in `group_allowlist` (exact match) |
 | `DEPENDENCY_NOT_DONE` | A step this one depends on is not `done` |
+| `ROLE_UNKNOWN` | A step that gives access (`add_group`) is in a plan whose role is missing or not in `role_grants` (exact match) |
+| `GROUP_NOT_IN_ROLE` | The group is on the company allowlist but not in the row of the plan's role |
+
+Adding a group is bound by the role. Removing a group is bound only by the company allowlist, because taking access
+away is the safe direction and a leaver may hold groups outside their role row.
 
 ### Plan hash
 
 SHA-256, as lowercase hex, of the canonical JSON of the plan content: sorted keys, separators `,` and `:` without
-spaces, UTF-8 without `\u` escapes. Included: `issue_key`, `type` and the ordered `steps` with `depends_on`, `id`,
+spaces, UTF-8 without `\u` escapes. Included: `issue_key`, `type`, `role` (`null` when there is none) and the ordered `steps` with `depends_on`, `id`,
 `kind`, `params`, `reversible`, `risk`, `target`. Left out: `plan_id`, `created_at` and each step's `status`.
 A literal plan with its exact canonical text and expected hash is pinned in `tests/core/logic/test_plan_hash.py`.
 The Rust engine must reproduce it byte for byte.
