@@ -23,7 +23,7 @@ class PythonPolicyEngine(PolicyEngine):
         return tuple(
             violation
             for step in plan.steps
-            for violation in static_violations(step, self._settings)
+            for violation in static_violations(step, plan.role, self._settings)
         )
 
     def check_execute(
@@ -38,7 +38,7 @@ class PythonPolicyEngine(PolicyEngine):
         if step is None:
             found.append(Violation(code=ViolationCode.UNKNOWN_STEP, message="step is not in plan"))
         else:
-            found += static_violations(step, self._settings)
+            found += static_violations(step, plan.role, self._settings)
             found += dependency_violations(plan, step)
         mode = PolicyMode.DRY_RUN if self._settings.dry_run else PolicyMode.LIVE
         return PolicyDecision(mode=mode, violations=tuple(found))
