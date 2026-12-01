@@ -106,8 +106,12 @@ def test_plan_edited_after_approval_changes_the_hash(
     make_approval: ApprovalFactory,
 ) -> None:
     approval = make_approval(plan)
-    retargeted = make_plan(steps=(make_step("s1", target="other.person@test.example.com"),))
-    extended = make_plan(steps=(*plan.steps, make_step("s3", StepKind.ASSIGN_LICENSE)))
+    retargeted = make_plan(
+        steps=(make_step("s1", target="other.person@test.example.com"),), role=plan.role
+    )
+    extended = make_plan(
+        steps=(*plan.steps, make_step("s3", StepKind.ASSIGN_LICENSE)), role=plan.role
+    )
     for edited in (retargeted, extended):
         assert codes(engine.check_execute(edited, "s1", approval, REQUESTER)) == {
             Code.HASH_MISMATCH
@@ -119,7 +123,7 @@ def test_execution_progress_does_not_invalidate_approval(
 ) -> None:
     approval = make_approval(plan)
     s1_done = plan.steps[0].model_copy(update={"status": StepStatus.DONE})
-    progressed = make_plan(steps=(s1_done, plan.steps[1]))
+    progressed = make_plan(steps=(s1_done, plan.steps[1]), role=plan.role)
     assert engine.check_execute(progressed, "s2", approval, REQUESTER).allowed
 
 
@@ -133,7 +137,7 @@ def test_unfinished_dependency_blocks_the_step(
 ) -> None:
     first = make_step("s1", status=status)
     second = make_step("s2", StepKind.ADD_GROUP, params={"group": "Sales"}, depends_on=("s1",))
-    blocked_plan = make_plan(steps=(first, second))
+    blocked_plan = make_plan(steps=(first, second), role="sales")
     decision = engine.check_execute(blocked_plan, "s2", make_approval(blocked_plan), REQUESTER)
     assert codes(decision) == {Code.DEPENDENCY_NOT_DONE}
 
@@ -151,7 +155,7 @@ def test_groups_outside_the_allowlist_are_rejected(
     group: str,
     kind: StepKind,
 ) -> None:
-    risky = make_plan(steps=(make_step("s1", kind, params={"group": group}),))
+    risky = make_plan(steps=(make_step("s1", kind, params={"group": group}),), role="sales")
     decision = engine.check_execute(risky, "s1", make_approval(risky), REQUESTER)
     assert codes(decision) == {Code.GROUP_NOT_ALLOWED}
     assert decision.violations[0].step_id == "s1"
@@ -163,7 +167,7 @@ def test_group_step_without_a_group_is_rejected(
     make_step: StepFactory,
     make_approval: ApprovalFactory,
 ) -> None:
-    bare = make_plan(steps=(make_step("s1", StepKind.ADD_GROUP),))
+    bare = make_plan(steps=(make_step("s1", StepKind.ADD_GROUP),), role="sales")
     decision = engine.check_execute(bare, "s1", make_approval(bare), REQUESTER)
     assert codes(decision) == {Code.GROUP_NOT_ALLOWED}
 
@@ -215,7 +219,8 @@ def test_validate_plan_reports_bad_groups_and_targets(
         steps=(
             make_step("s1", StepKind.CREATE_USER, target="a@evil.com"),
             make_step("s2", StepKind.ADD_GROUP, params={"group": "Global Administrators"}),
-        )
+        ),
+        role="sales",
     )
     found = {(v.code, v.step_id) for v in engine.validate_plan(bad)}
     assert found == {(Code.INVALID_UPN, "s1"), (Code.GROUP_NOT_ALLOWED, "s2")}

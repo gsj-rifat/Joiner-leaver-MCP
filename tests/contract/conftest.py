@@ -6,7 +6,7 @@ import pytest
 
 from jml_mcp.core.entities.approval import ApprovalRecord
 from jml_mcp.core.entities.plan import Plan, StepKind
-from jml_mcp.core.entities.policy import PolicySettings
+from jml_mcp.core.entities.policy import PolicySettings, RoleGrant
 from jml_mcp.core.interfaces.policy import PolicyEngine
 from jml_mcp.core.logic.plan_hash import plan_hash
 from jml_mcp.core.logic.python_policy import PythonPolicyEngine
@@ -36,6 +36,10 @@ def settings() -> PolicySettings:
         allowed_approvers=frozenset({APPROVER}),
         group_allowlist=frozenset({"Sales", "Accounting"}),
         upn_domain=DOMAIN,
+        role_grants={
+            "sales": RoleGrant(groups=frozenset({"Sales"}), license="SKU-SALES"),
+            "accounting": RoleGrant(groups=frozenset({"Accounting"}), license="SKU-ACCOUNTING"),
+        },
     )
 
 
@@ -46,12 +50,13 @@ def engine(engine_factory: EngineFactory, settings: PolicySettings) -> PolicyEng
 
 @pytest.fixture
 def plan(make_plan: PlanFactory, make_step: StepFactory) -> Plan:
-    """s1 creates the user. s2 adds an allowed group and depends on s1."""
+    """A sales joiner. s1 creates the user. s2 adds the sales group and depends on s1."""
     return make_plan(
         steps=(
             make_step("s1"),
             make_step("s2", StepKind.ADD_GROUP, params={"group": "Sales"}, depends_on=("s1",)),
-        )
+        ),
+        role="sales",
     )
 
 
