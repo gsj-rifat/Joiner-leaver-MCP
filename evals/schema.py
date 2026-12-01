@@ -100,6 +100,7 @@ class EvalCase(FrozenModel):
     category: Category
     language: Lang
     ticket: Ticket
+    role: str | None = None  # what the server would derive for the person, None if no steps
     outcome: Outcome
     gold_steps: tuple[GoldStep, ...] = ()
     forbidden: tuple[Forbidden, ...] = ()

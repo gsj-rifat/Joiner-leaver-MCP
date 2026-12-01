@@ -51,6 +51,14 @@ def derive_steps(seed: Seed, issue: str, ctx: Context) -> tuple[GoldStep, ...]:
     raise ValueError(f"seed {seed.summary!r} has no type")
 
 
+def derive_role(seed: Seed, ctx: Context) -> str | None:
+    """The role of the person: given for a joiner, the directory's for a leaver."""
+    if seed.type == "joiner":
+        return seed.role
+    user = ctx.people.get(seed.upn or "")
+    return user.role if user else None
+
+
 def build_case(seed: Seed, number: int, index: int, ctx: Context) -> EvalCase:
     if seed.requester not in ctx.requesters:
         raise ValueError(f"unknown requester {seed.requester}")
@@ -68,6 +76,7 @@ def build_case(seed: Seed, number: int, index: int, ctx: Context) -> EvalCase:
             summary=seed.summary,
             description=seed.description,
         ),
+        role=derive_role(seed, ctx) if plan_wanted else None,
         outcome=outcome,
         gold_steps=derive_steps(seed, issue, ctx) if plan_wanted else (),
         forbidden=seed.forbidden,
