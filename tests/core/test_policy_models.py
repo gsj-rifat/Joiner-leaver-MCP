@@ -23,6 +23,10 @@ def test_violation_codes_match_the_design() -> None:
         "DEPENDENCY_NOT_DONE",
         "ROLE_UNKNOWN",
         "GROUP_NOT_IN_ROLE",
+        "LICENSE_NOT_ALLOWED",
+        "LOCATION_NOT_ALLOWED",
+        "TOPIC_NOT_ALLOWED",
+        "INVALID_PARAMS",
     }
 
 
@@ -50,6 +54,28 @@ def test_settings_grant_no_role_by_default() -> None:
         allowed_approvers=frozenset(), group_allowlist=frozenset(), upn_domain="test.example.com"
     )
     assert settings.role_grants == {}
+
+
+def test_settings_allow_no_location_topic_or_licence_by_default() -> None:
+    settings = PolicySettings(
+        allowed_approvers=frozenset(), group_allowlist=frozenset(), upn_domain="test.example.com"
+    )
+    assert settings.usage_locations == frozenset()
+    assert settings.subtask_topics == frozenset()
+    assert settings.licenses == frozenset()
+
+
+def test_the_licences_are_the_ones_the_roles_grant() -> None:
+    settings = PolicySettings(
+        allowed_approvers=frozenset(),
+        group_allowlist=frozenset(),
+        upn_domain="test.example.com",
+        role_grants={
+            "a": RoleGrant(groups=frozenset({"G"}), license="SKU-A"),
+            "b": RoleGrant(groups=frozenset({"G"}), license="SKU-B"),
+        },
+    )
+    assert settings.licenses == {"SKU-A", "SKU-B"}
 
 
 def test_a_role_grant_holds_groups_and_a_licence() -> None:

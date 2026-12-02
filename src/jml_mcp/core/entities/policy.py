@@ -16,6 +16,10 @@ class ViolationCode(StrEnum):
     DEPENDENCY_NOT_DONE = "DEPENDENCY_NOT_DONE"
     ROLE_UNKNOWN = "ROLE_UNKNOWN"
     GROUP_NOT_IN_ROLE = "GROUP_NOT_IN_ROLE"
+    LICENSE_NOT_ALLOWED = "LICENSE_NOT_ALLOWED"
+    LOCATION_NOT_ALLOWED = "LOCATION_NOT_ALLOWED"
+    TOPIC_NOT_ALLOWED = "TOPIC_NOT_ALLOWED"
+    INVALID_PARAMS = "INVALID_PARAMS"
 
 
 class PolicyMode(StrEnum):
@@ -57,5 +61,12 @@ class PolicySettings(FrozenModel):
     group_allowlist: frozenset[str]
     upn_domain: str = Field(min_length=1)
     role_grants: dict[str, RoleGrant] = Field(default_factory=dict)
+    usage_locations: frozenset[str] = frozenset()
+    subtask_topics: frozenset[str] = frozenset()
     dry_run: bool = True
     approved_status: str = "Approved"
+
+    @property
+    def licenses(self) -> frozenset[str]:
+        """Every licence some role grants. Nothing else can be assigned or removed."""
+        return frozenset(grant.license for grant in self.role_grants.values())
