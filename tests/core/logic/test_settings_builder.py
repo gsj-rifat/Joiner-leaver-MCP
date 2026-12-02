@@ -14,6 +14,7 @@ def make_policy(**overrides: object) -> OrgPolicy:
         "usage_location": "DE",
         "allowed_approvers": ("acc-1", "acc-2"),
         "hold_period_days": 30,
+        "subtask_topics": ("hardware", "mailbox_handover"),
     }
     return OrgPolicy.model_validate(fields | overrides)
 
@@ -41,6 +42,18 @@ def test_settings_grant_each_role_exactly_its_own_groups_and_licence() -> None:
     assert grants["a"].groups == {"GRP-A", "GRP-All"}
     assert grants["b"].groups == {"GRP-B", "GRP-All"}
     assert grants["a"].license == "SKU"
+
+
+def test_settings_carry_the_location_the_topics_and_the_licences() -> None:
+    settings = build_policy_settings(make_matrix(), make_policy())
+    assert settings.usage_locations == {"DE"}
+    assert settings.subtask_topics == {"hardware", "mailbox_handover"}
+    assert settings.licenses == {"SKU"}
+
+
+def test_a_policy_without_sub_task_topics_is_rejected() -> None:
+    with pytest.raises(ValueError, match="subtask_topics"):
+        make_policy(subtask_topics=())
 
 
 def test_settings_default_to_dry_run_and_can_go_live_explicitly() -> None:

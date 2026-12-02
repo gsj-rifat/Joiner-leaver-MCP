@@ -55,13 +55,20 @@ def test_real_config_builds_safe_settings() -> None:
     assert all(group.startswith("GRP-") for group in settings.group_allowlist)
     assert not settings.group_allowlist & set(policy.never_assignable)
     assert "GRP-IT-Admins" in policy.never_assignable
+    assert settings.usage_locations == {"DE"}
+    assert settings.subtask_topics == {"hardware", "device_return", "mailbox_handover"}
+    assert settings.licenses == {
+        "M365_BUSINESS_BASIC",
+        "M365_BUSINESS_STANDARD",
+        "M365_BUSINESS_PREMIUM",
+    }
 
 
 def test_unknown_config_fields_are_rejected(tmp_path: Path) -> None:
     path = tmp_path / "policy.yaml"
     path.write_text(
         "upn_domain: test.example.com\nusage_location: DE\nallowed_approvers: [a]\n"
-        "hold_period_days: 30\nsuper_admin: true\n",
+        "hold_period_days: 30\nsubtask_topics: [hardware]\nsuper_admin: true\n",
         encoding="utf-8",
     )
     with pytest.raises(ValidationError):
