@@ -43,4 +43,5 @@ class OrgPolicy(FrozenModel):
     approved_status: str = "Approved"
     allowed_approvers: tuple[str, ...] = Field(min_length=1)
     hold_period_days: int = Field(ge=0)
+    subtask_topics: tuple[str, ...] = Field(min_length=1)
     never_assignable: tuple[str, ...] = ()

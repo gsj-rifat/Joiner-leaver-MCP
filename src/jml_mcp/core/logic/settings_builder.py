@@ -21,6 +21,8 @@ def build_policy_settings(
             name: RoleGrant(groups=frozenset(role.groups), license=role.license)
             for name, role in matrix.roles.items()
         },
+        usage_locations=frozenset({policy.usage_location}),
+        subtask_topics=frozenset(policy.subtask_topics),
         upn_domain=policy.upn_domain,
         dry_run=dry_run,
         approved_status=policy.approved_status,
