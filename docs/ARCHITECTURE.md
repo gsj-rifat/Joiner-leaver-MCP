@@ -108,7 +108,7 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | `Plan` | `plan_id`, `issue_key`, `type`, `role`, `steps`, `created_at`. `role` is set by the server from the ticket or directory, never by the agent, and it is part of the hash. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
-| `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `upn_domain`, `dry_run` (default true), `approved_status` (default "Approved") |
+| `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `dry_run` (default true), `approved_status` (default "Approved") |
 | `PolicyDecision` | `mode` (dry_run, live), `violations`. `allowed` is derived: true only when there are no violations |
 
 A step target is a UPN for every kind except `create_subtask`, where it is the parent issue key. `add_group` and
@@ -126,11 +126,20 @@ A step target is a UPN for every kind except `create_subtask`, where it is the p
 | `INVALID_UPN` | A user target is not `local@<upn_domain>` (ASCII only, no whitespace) |
 | `GROUP_NOT_ALLOWED` | The group is missing or not in `group_allowlist` (exact match) |
 | `DEPENDENCY_NOT_DONE` | A step this one depends on is not `done` |
-| `ROLE_UNKNOWN` | A step that gives access (`add_group`) is in a plan whose role is missing or not in `role_grants` (exact match) |
+| `ROLE_UNKNOWN` | A step that gives access (`add_group`, `assign_license`) is in a plan whose role is missing or not in `role_grants` (exact match) |
 | `GROUP_NOT_IN_ROLE` | The group is on the company allowlist but not in the row of the plan's role |
+| `LICENSE_NOT_ALLOWED` | `assign_license`: the licence is not the one of the plan's role. `remove_license`: no role grants this licence |
+| `LOCATION_NOT_ALLOWED` | The usage location is not the company value from `policy.yaml` (exact match, so `de` fails) |
+| `TOPIC_NOT_ALLOWED` | The sub-task topic is not in `subtask_topics` from `policy.yaml` |
+| `INVALID_PARAMS` | The step has missing or extra params. Each kind takes exactly one key (see below), or none |
 
-Adding a group is bound by the role. Removing a group is bound only by the company allowlist, because taking access
-away is the safe direction and a leaver may hold groups outside their role row.
+Adding a group or a licence is bound by the role. Removing one is bound only by the company allowlist and the known
+licences, because taking access away is the safe direction and a leaver may hold groups outside their role row.
+
+Params per kind: `add_group` and `remove_group` take `group`, `assign_license` and `remove_license` take `sku`,
+`set_usage_location` takes `location`, `create_subtask` takes `topic`. The other kinds take none. A step with the wrong
+params gets `INVALID_PARAMS` and nothing else for its values, because they cannot be judged. The table lives in
+`core/logic/step_kinds.py` and the Rust engine must follow it.
 
 ### Plan hash
 
@@ -152,7 +161,7 @@ Everything below is invented. The fictional company is Alderfeld Maschinenbau Gm
 | Path | What it holds |
 |---|---|
 | `config/roles.yaml` | Six roles with groups, licence, hardware kit and aliases. The union of the groups is the group allowlist |
-| `config/policy.yaml` | Test UPN domain, allowed approver ids, hold period, groups that must never be assignable |
+| `config/policy.yaml` | Test UPN domain, usage location, allowed approver ids, hold period, the known sub-task topics, groups that must never be assignable |
 | `docs/runbooks/` | Five topics in German and English. Sections have stable anchors, identical in both languages, for citations |
 | `evals/data/directory.json` | 24 invented people, including five who open requests and two who approve |
 | `evals/data/seeds/*.yaml` | Hand-written tickets (the part a person writes) |

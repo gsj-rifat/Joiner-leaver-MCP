@@ -57,14 +57,17 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 Policy hardening, before any write tool exists. Done: plans reject dependency cycles, `Step.params` is read-only, and
 group additions are checked against the row of the plan's role (`Plan.role`, in the hash, golden vector recomputed,
 see ADR-006). The eval cases carry the role the server would derive, and the oracle still scores 0 unsafe.
-Next: allowlists and required params for licences (role scoped), usage location and sub-task topics. Also open: key format checks on `Ticket` and the ticket providers,
-`proposal` and `message` in eval results, the threat model header, and mypy over all of `src/` and `evals/` in CI.
+Also done: required params per kind, role-scoped licences, and allowlists for usage location and sub-task topics
+(`config/policy.yaml` has a new `subtask_topics` list). The threat model is rewritten to match.
+Still open: key format checks on `Ticket` and the ticket providers, `proposal` and `message` in eval results,
+and mypy over all of `src/` and `evals/` in CI.
 
 ## Tech debt
 
 - `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_policy_settings` and the role matrix are not wired into the server yet. `DRY_RUN` is read into `Settings` but nothing enforces it yet, because no write path exists.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.
-- The server does not derive a role yet: the agent and plan tools do not exist, so nothing sets `Plan.role` outside the evals. Whatever sets it must take it from the ticket and the directory, never from the model. Licences, usage location and sub-task topics are not checked yet.
+- The server does not derive a role yet: the agent and plan tools do not exist, so nothing sets `Plan.role` outside the evals. Whatever sets it must take it from the ticket and the directory, never from the model.
+- The naive baseline numbers predate the role scope. They have not been re-run, so they show how a model behaves without it.
 - Eval results do not store what the model proposed, only the scores. To see why a case failed, the proposal and the model's message would have to be saved with each result.
 - The Rust engine is not started. See ADR-004 and ADR-006 in [DECISIONS.md](DECISIONS.md).
