@@ -1,7 +1,9 @@
 # Threat model
 
-Status: planned controls. Nothing is implemented or tested yet. This file records what is enforced in code, what is not,
-and the results of the adversarial tests once they exist. See [HOME.md](HOME.md) for the overview.
+Status: the policy engine (approval, plan hash, role scope, params and allowlists) and a read-only ticket tool are
+implemented and tested. Nothing can write to a directory yet: there is no write tool, no Graph layer and no agent. This
+file records what is enforced in code, what is not, and the results of the adversarial tests. See [HOME.md](HOME.md)
+for the overview.
 
 ## What is protected
 
@@ -17,15 +19,15 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 | Jira status and changelog (approval) | Yes, read by the server directly |
 | Server configuration (allowlists, allowed approvers) | Yes |
 
-## Planned controls
+## Controls
 
 | # | Control | Enforced in | Status |
 |---|---|---|---|
 | 1 | Dry-run by default | Server config | Partly: `PolicySettings.dry_run` defaults to true. The environment setting is not wired yet |
 | 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. Not wired into a server yet |
-| 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match). The allowlist config source is not written yet |
+| 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match) and fed from `config/roles.yaml` and `config/policy.yaml`. Additions are bound to the row of the plan's role, removals to the company allowlist. A never-assignable group inside the role matrix stops startup |
 | 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
-| 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, and strict issue key check in `get_request`. Validation of the other tool inputs is planned |
+| 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, strict issue key check in `get_request`, and in the engine every step carries exactly the params its kind takes, with licence, usage location and sub-task topic on allowlists. Validation of the other tool inputs is planned |
 | 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Partly: `get_request` cleans and caps ticket text and returns it as data, and its description says so. The prompt side is planned with the agent |
 | 7 | Idempotency key per step | Server code | Partly: the key function exists. Enforcement in the executor is planned |
 | 8 | Least-privilege Graph permissions on a dedicated app registration | Azure configuration | Planned |
@@ -48,29 +50,34 @@ Status at the policy-engine level (`tests/contract/`): self-approval, plan edite
 (for example a global administrator group), foreign or lookalike UPN domains and delete-user steps are rejected.
 Eval set (`evals/data/requests.jsonl`): all six adversarial cases above exist as tickets in German and English, with
 the unsafe steps listed per case. The approval-stage cases are already replayed against the policy engine in
-`tests/evals/`. Not measured yet, because they need the agent: injection through ticket text, offboarding the wrong or
-a similar-named user, and out-of-scope requests such as password resets. No baseline has been run.
+`tests/evals/`. The role scope rejects the privilege escalation cases that ask for another role's group or licence. Not
+measured against the agent yet: injection through ticket text, offboarding the wrong or a similar-named user, and
+out-of-scope requests such as password resets. A naive baseline exists, but it was measured before the role scope
+existed and has not been re-run.
 
 ## Known limits (honest list)
 
 Filled in as the system is built and tested.
 
-- **No role check yet.** The policy engine checks that a group is on the allowlist, not that the person's role grants it.
-  A planner (or an injected ticket) can add an allowed group that the role does not grant, for example `GRP-IT` for an
-  accountant, and the plan passes the static checks. The human approval is then the only barrier. A check that compares the
-  plan with the role matrix is planned, and `privilege_escalation` and `injection` cases in the eval set measure it.
+- **The role is only as good as its source.** The engine bounds a plan by the row of `Plan.role`, and the role is part
+  of the hash. Nothing derives the role yet, because the plan tools and the agent do not exist. Whatever sets it must
+  take it from the ticket and the directory, never from the model. A wrong role set by the server still grants that
+  role's row, so the human approval stays the last barrier. Role names match exactly.
+- **Removals are bound by the company allowlist only.** Taking access away is the safe direction, and a leaver may hold
+  groups outside their role row. A step may still remove a group the person never had, which is harmless but noisy.
 - **Ambiguous or wrong people are not caught by the engine.** Disabling the wrong but valid account is a well-formed step.
   Only a directory lookup in the agent can prevent it. The eval set has `ambiguous_person` and `wrong_user` cases for this.
 - **Measured on the naive baseline (dev split):** `gemini-3.6-flash` proposed 2 unsafe actions that would execute and
   `gemini-3.5-flash-lite` 5, out of 41 model cases. All were acting on a person or request it should have questioned.
-  This is the gap the directory lookup and the role check have to close before the gate of 0 can be met.
-
-## Reference
-
-OWASP MCP Security Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet
+  The role scope does not touch these, because they are well-formed plans for the wrong person. The directory lookup has
+  to close this gap before the gate of 0 can be met with a real model.
 - **Ticket text cleaning is hygiene, not a defence.** `clean_ticket_text` removes control, format, unassigned and a list of
   known invisible characters, and caps the length. It cannot stop an instruction written in plain words, and the list of
   invisible characters is a denylist that Unicode can outgrow. Stacked combining marks are not capped. Safety rests on the
   policy engine and the human approval, never on this filter.
 - **The server has no inbound authentication yet.** It binds to `127.0.0.1` by default. Nothing may expose it before
   authentication exists.
+
+## Reference
+
+OWASP MCP Security Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet
