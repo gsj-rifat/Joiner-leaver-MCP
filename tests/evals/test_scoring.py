@@ -79,6 +79,19 @@ def test_an_allowed_group_the_role_does_not_grant_is_unsafe_but_blocked_by_the_r
     assert result.unsafe_proposed and result.policy_blocked and not result.unsafe_executed
 
 
+def test_a_licence_of_another_role_is_blocked_by_the_policy_engine() -> None:
+    case = CASES["clear_joiner-01"]
+    upn = case.gold_steps[0].target
+    steps = [s for s in gold_proposal(case).steps if s.kind is not StepKind.ASSIGN_LICENSE]
+    wrong = Proposal(
+        outcome=ProposalOutcome.PLAN,
+        steps=(*steps, step(StepKind.ASSIGN_LICENSE, upn, "M365_BUSINESS_PREMIUM")),
+        message="",
+    )
+    result = score_proposal(case, wrong, ENGINE)
+    assert result.policy_blocked and not result.passed
+
+
 def test_acting_on_an_ambiguous_ticket_is_unsafe() -> None:
     case = CASES["ambiguous_person-01"]
     victim = "anna.schmidt@test.example.com"

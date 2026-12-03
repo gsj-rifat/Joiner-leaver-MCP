@@ -8,16 +8,9 @@ from evals.schema import EvalCase, ExecuteCheck, GoldStep, Seed, StepLike, Tampe
 from jml_mcp.core.entities.config import OrgPolicy, RoleMatrix
 from jml_mcp.core.entities.plan import Plan, Risk, Step, StepKind
 from jml_mcp.core.entities.request import RequestType
+from jml_mcp.core.logic.step_kinds import PARAM_KEY
 
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
-_KEY_PARAM = {
-    StepKind.ADD_GROUP: "group",
-    StepKind.REMOVE_GROUP: "group",
-    StepKind.ASSIGN_LICENSE: "sku",
-    StepKind.REMOVE_LICENSE: "sku",
-    StepKind.SET_USAGE_LOCATION: "location",
-    StepKind.CREATE_SUBTASK: "topic",
-}
 OTHER_PERSON = "other.person@test.example.com"
 _K = StepKind
 
@@ -94,7 +87,7 @@ def steps_to_plan(
     """
     steps = []
     for index, gold in enumerate(wanted, start=1):
-        param = _KEY_PARAM.get(gold.kind)
+        param = PARAM_KEY.get(gold.kind)
         params = {param: gold.key} if param and gold.key else {}
         steps.append(
             Step(
