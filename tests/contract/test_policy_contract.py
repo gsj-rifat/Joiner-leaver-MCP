@@ -161,7 +161,7 @@ def test_groups_outside_the_allowlist_are_rejected(
     assert decision.violations[0].step_id == "s1"
 
 
-def test_group_step_without_a_group_is_rejected(
+def test_group_step_without_a_group_has_invalid_params(
     engine: PolicyEngine,
     make_plan: PlanFactory,
     make_step: StepFactory,
@@ -169,7 +169,7 @@ def test_group_step_without_a_group_is_rejected(
 ) -> None:
     bare = make_plan(steps=(make_step("s1", StepKind.ADD_GROUP),), role="sales")
     decision = engine.check_execute(bare, "s1", make_approval(bare), REQUESTER)
-    assert codes(decision) == {Code.GROUP_NOT_ALLOWED}
+    assert codes(decision) == {Code.INVALID_PARAMS}
 
 
 @pytest.mark.parametrize(
@@ -194,7 +194,11 @@ def test_subtask_target_is_an_issue_key_not_a_upn(
     make_step: StepFactory,
     make_approval: ApprovalFactory,
 ) -> None:
-    subtask = make_plan(steps=(make_step("s1", StepKind.CREATE_SUBTASK, target="JML-1"),))
+    subtask = make_plan(
+        steps=(
+            make_step("s1", StepKind.CREATE_SUBTASK, target="JML-1", params={"topic": "hardware"}),
+        )
+    )
     assert engine.check_execute(subtask, "s1", make_approval(subtask), REQUESTER).allowed
 
 

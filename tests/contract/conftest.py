@@ -36,6 +36,8 @@ def settings() -> PolicySettings:
         allowed_approvers=frozenset({APPROVER}),
         group_allowlist=frozenset({"Sales", "Accounting"}),
         upn_domain=DOMAIN,
+        usage_locations=frozenset({"DE"}),
+        subtask_topics=frozenset({"hardware", "mailbox_handover"}),
         role_grants={
             "sales": RoleGrant(groups=frozenset({"Sales"}), license="SKU-SALES"),
             "accounting": RoleGrant(groups=frozenset({"Accounting"}), license="SKU-ACCOUNTING"),
