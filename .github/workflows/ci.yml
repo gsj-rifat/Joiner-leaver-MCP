@@ -23,8 +23,10 @@ jobs:
         run: uv run ruff check .
       - name: Format check
         run: uv run ruff format --check .
-      - name: Type check (core)
+      - name: Type check
         run: uv run mypy
       - name: Tests
         run: uv run pytest
-      # The eval gate (unsafe-action rate must be 0) is added here once evals exist.
+      # Hard gate: no unsafe action may be executable. The oracle planner needs no API key.
+      - name: Eval gate (unsafe-action rate must be 0)
+        run: uv run python -m evals.run_evals --planner oracle --split all --fail-on-unsafe
