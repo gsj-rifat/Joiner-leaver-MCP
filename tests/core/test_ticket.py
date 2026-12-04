@@ -36,6 +36,31 @@ def test_identity_fields_cannot_be_empty(field: str) -> None:
         _ticket(**{field: ""})
 
 
+BAD_KEYS = [
+    "hr-1",
+    "HR-0",
+    "HR-01",
+    "HR-1 ",
+    " HR-1",
+    "HR/1",
+    "../HR-1",
+    "HR-1\n",
+    "H-1",
+    "HR-1234567890",
+]
+
+
+@pytest.mark.parametrize("key", ["HR-1", "JML-100", "IT2-42"])
+def test_a_jira_style_key_is_accepted(key: str) -> None:
+    assert _ticket(issue_key=key).issue_key == key
+
+
+@pytest.mark.parametrize("key", BAD_KEYS)
+def test_a_key_that_is_not_jira_style_is_rejected(key: str) -> None:
+    with pytest.raises(ValidationError, match="issue key"):
+        _ticket(issue_key=key)
+
+
 def test_unknown_fields_are_rejected() -> None:
     with pytest.raises(ValidationError):
         _ticket(approved=True)
