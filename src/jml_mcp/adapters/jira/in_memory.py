@@ -10,7 +10,7 @@ class InMemoryTicketProvider(TicketProvider):
     def __init__(self, tickets: Iterable[Ticket]) -> None:
         self._tickets = {ticket.issue_key: ticket for ticket in tickets}
 
-    async def get_ticket(self, issue_key: str) -> Ticket:
+    async def _fetch_ticket(self, issue_key: str) -> Ticket:
         try:
             return self._tickets[issue_key]
         except KeyError:

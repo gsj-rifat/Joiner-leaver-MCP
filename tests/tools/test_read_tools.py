@@ -22,7 +22,7 @@ def _ticket(**overrides: object) -> Ticket:
 
 
 class _BrokenProvider(TicketProvider):
-    async def get_ticket(self, issue_key: str) -> Ticket:
+    async def _fetch_ticket(self, issue_key: str) -> Ticket:
         raise TicketError("connection to https://secret.example failed with token abc")
 
 
