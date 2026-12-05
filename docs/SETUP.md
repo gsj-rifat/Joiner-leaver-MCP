@@ -24,9 +24,11 @@ uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
+uv run python -m evals.run_evals --planner oracle --split all --fail-on-unsafe
 ```
 
-All four must pass.
+All five must pass. `mypy` covers `src/jml_mcp` and `evals`. The last command is the unsafe-action gate: it needs no
+API key and exits with 1 if any unsafe action would execute. CI runs the same five commands.
 
 ## Environment variables
 

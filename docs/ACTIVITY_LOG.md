@@ -59,8 +59,9 @@ group additions are checked against the row of the plan's role (`Plan.role`, in 
 see ADR-006). The eval cases carry the role the server would derive, and the oracle still scores 0 unsafe.
 Also done: required params per kind, role-scoped licences, and allowlists for usage location and sub-task topics
 (`config/policy.yaml` has a new `subtask_topics` list). The threat model is rewritten to match.
-Still open: key format checks on `Ticket` and the ticket providers, `proposal` and `message` in eval results,
-and mypy over all of `src/` and `evals/` in CI.
+Ticket keys are checked in the entity and by the provider base class, mypy covers `src/jml_mcp` and `evals/` in CI,
+and CI runs the unsafe-action gate with the oracle planner (2026-12-13). Still open: `proposal` and `message` in eval
+results.
 
 ## Tech debt
 

@@ -38,6 +38,7 @@ uv sync
 uv run pytest
 uv run ruff check .
 uv run mypy
+uv run python -m evals.run_evals --planner oracle --split all --fail-on-unsafe
 ```
 
 Details and all environment variables are in [docs/SETUP.md](docs/SETUP.md).
