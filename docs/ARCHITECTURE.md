@@ -215,6 +215,11 @@ directory lookup, no input hardening, no validation).
 
 `TicketProvider` (`core/interfaces/tickets.py`) is the read side of the ticket system: `get_ticket(issue_key)` returns a
 `Ticket` or raises `TicketNotFound` or `TicketError`. Errors never carry ticket text, URLs or credentials.
+`get_ticket` is concrete: it checks the key with `is_valid_issue_key` first and refuses anything else with
+`TicketNotFound`, without echoing the key. An implementation only provides `_fetch_ticket`, so it cannot skip the
+check and cannot build a URL or a query from an unchecked key. `Ticket.issue_key` is checked the same way, so a
+ticket with a key that `get_request` would never accept cannot be loaded. The contract tests in
+`tests/contract/test_ticket_provider_contract.py` run against every provider.
 `adapters/jira/in_memory.py` is a fake that serves fixed synthetic tickets from `config/demo_tickets.yaml`. The real
 Jira adapter will implement the same interface and is not built.
 

@@ -5,7 +5,7 @@ See [HOME.md](HOME.md) for the overview.
 
 ## ADR-001: Python with uv
 
-- **Decision:** Python 3.12, managed with `uv` and a committed lockfile. Lint with ruff, type-check `core/` with mypy in strict mode, test with pytest.
+- **Decision:** Python 3.12, managed with `uv` and a committed lockfile. Lint with ruff, type-check with mypy in strict mode (`core/` first, widened on 2026-12-13 to all of `src/jml_mcp` and `evals/`), test with pytest.
 - **Context:** The agent, evaluation and tracing ecosystem (LangGraph, pytest-based evals, Langfuse) is Python-first, and exact version pinning is a security requirement.
 - **Alternatives:** pip with venv (no lockfile by default); a Rust or mixed core (see ADR-004).
 - **Consequences:** One reproducible environment locally, in CI and in the container.
