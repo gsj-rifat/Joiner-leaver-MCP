@@ -36,12 +36,12 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 
 | Variable | Purpose | Default | Where used |
 |---|---|---|---|
-| `DRY_RUN` | When `true`, no write reaches Entra ID | `true` | `infrastructure/config.py` (read, not enforced yet: no write path exists) |
+| `DRY_RUN` | When `true`, no write reaches the directory: the writer is a wrapper that cannot write | `true` | `infrastructure/container.py` (`build_directory`). No tool writes yet, and the directory is an in-memory fake |
 | `GEMINI_API_KEY` | Google Gemini API key | none | `infrastructure/container.py` |
 | `GEMINI_MODEL` | Model id, taken from the current Google AI Studio list | none, on purpose | `infrastructure/container.py` |
 | `LLM_TIMEOUT_SECONDS` | Timeout of one model call | `60` | `adapters/llm/gemini.py` |
 | `TICKET_BACKEND` | Where tickets come from. Only `memory` (synthetic demo tickets) exists | `memory` | `infrastructure/container.py` |
-| `CONFIG_DIR` | Folder with `roles.yaml`, `policy.yaml` and `demo_tickets.yaml` | `config` | `infrastructure/container.py` |
+| `CONFIG_DIR` | Folder with `roles.yaml`, `policy.yaml`, `demo_tickets.yaml` and `demo_directory.yaml` | `config` | `infrastructure/container.py` |
 | `MCP_HOST` | Address the server binds to. Keep it local until inbound authentication exists | `127.0.0.1` | `__main__.py` |
 | `MCP_PORT` | Port of the server | `8000` | `__main__.py` |
 

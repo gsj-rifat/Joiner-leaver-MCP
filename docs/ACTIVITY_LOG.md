@@ -4,7 +4,7 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-The server skeleton with the `get_request` read tool runs on an in-memory fake ticket system (ADR-010). Next: the Graph mock and dry-run layers, then the plan tools. The real Jira adapter waits for a Jira site and a check of the REST docs.
+The server skeleton with the `get_request` read tool runs on an in-memory fake ticket system (ADR-010). The directory interface, a fake Entra and a dry-run layer that cannot write exist (ADR-011). Next: the plan tools, then approval via a Jira transition and the executor. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
 The naive baseline is measured on the dev split for two models. The held-out split is scored once, at the end.
 
 ## Naive baseline, dev split (2026-12-11)
@@ -39,13 +39,15 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-11 | LLM layer and eval runner: `LLMClient` interface, Gemini adapter, settings and container, scoring with three safety flags, runner CLI, oracle and naive planners (310 tests, no network) |
 | 2026-12-11 | Token, latency and cost reporting. First real Gemini calls: naive baseline on the dev split for `gemini-3.6-flash` and `gemini-3.5-flash-lite` (328 tests) |
 | 2026-12-11 | Ticket layer and server skeleton: `TicketProvider`, in-memory fake, issue key and text checks, `get_request` read tool, FastMCP server over Streamable HTTP, entry point `python -m jml_mcp` (396 tests) |
+| 2026-12-13 | Policy hardening and CI: role scope, params and allowlists, dependency cycles, read-only step params, ticket key checks, mypy over `src` and `evals`, eval gate in CI (538 tests) |
+| 2026-12-17 | Directory layer: reader and writer interfaces, fake Entra, dry-run wrapper that holds only a reader, `apply_step` dispatch, `DRY_RUN` wired in `build_directory` (723 tests) |
 
 ## Planned order
 
 1. Models and policy engine with unit tests. (Done)
 2. Synthetic role matrix, runbooks and the eval set (60 to 80 requests, German and English, with adversarial cases). (Done)
 3. Naive baseline score recorded in the README results table. (Done for the dev split, two models)
-4. Server skeleton with read tools (done, on a fake ticket system). Real Jira adapter, Graph mock and dry-run layers (open).
+4. Server skeleton with read tools, Graph mock and dry-run layers (done, on fakes). Real Jira adapter (open, waits for a Jira site).
 5. Plan tools, approval via Jira transition, hybrid runbook search with citations.
 6. LangGraph agent with checkpointing and approval pause, tracing, production logging of tokens and cost, inbound authentication.
 7. Real Graph writes against test users, Bicep, deployment.
@@ -65,7 +67,8 @@ results.
 
 ## Tech debt
 
-- `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_policy_settings` and the role matrix are not wired into the server yet. `DRY_RUN` is read into `Settings` but nothing enforces it yet, because no write path exists.
+- `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`. `build_policy_settings` and the role matrix are not wired into the server yet, and no tool writes yet.
+- Before the executor: a plan step has no display name for `create_user`, the initial password is undesigned, and `create_user` can only be rolled back by disabling (see the open decisions in [DECISIONS.md](DECISIONS.md)). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.
 - The server does not derive a role yet: the agent and plan tools do not exist, so nothing sets `Plan.role` outside the evals. Whatever sets it must take it from the ticket and the directory, never from the model.
