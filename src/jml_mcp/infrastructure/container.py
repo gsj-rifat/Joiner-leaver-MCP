@@ -2,11 +2,20 @@
 
 from fastmcp import FastMCP
 
-from jml_mcp.adapters.files.yaml_config import load_tickets
+from jml_mcp.adapters.files.yaml_config import (
+    load_directory_seed,
+    load_org_policy,
+    load_role_matrix,
+    load_tickets,
+)
+from jml_mcp.adapters.graph.dry_run import DryRunDirectory
+from jml_mcp.adapters.graph.in_memory import InMemoryDirectory
 from jml_mcp.adapters.jira.in_memory import InMemoryTicketProvider
 from jml_mcp.adapters.llm.gemini import GeminiClient
+from jml_mcp.core.interfaces.directory import Directory
 from jml_mcp.core.interfaces.llm import LLMClient
 from jml_mcp.core.interfaces.tickets import TicketProvider
+from jml_mcp.core.logic.directory_seed import build_accounts
 from jml_mcp.core.logic.settings_builder import ConfigError
 from jml_mcp.infrastructure.config import Settings
 from jml_mcp.server import build_server
@@ -24,6 +33,23 @@ def build_llm_client(settings: Settings) -> LLMClient:
 
 def build_ticket_provider(settings: Settings) -> TicketProvider:
     return InMemoryTicketProvider(load_tickets(settings.config_dir / "demo_tickets.yaml"))
+
+
+def build_directory(settings: Settings) -> Directory:
+    """The fake tenant. With DRY_RUN the writer is a wrapper that holds only a reader, so nothing
+    can be written. Without it the writer is the fake itself. This is the one place that decides."""
+    matrix = load_role_matrix(settings.config_dir / "roles.yaml")
+    policy = load_org_policy(settings.config_dir / "policy.yaml")
+    seeds = load_directory_seed(settings.config_dir / "demo_directory.yaml")
+    tenant = InMemoryDirectory(
+        build_accounts(seeds, matrix, policy.usage_location),
+        policy.upn_domain,
+        groups=matrix.group_allowlist | set(policy.never_assignable),
+        licenses={role.license for role in matrix.roles.values()},
+    )
+    if settings.dry_run:
+        return Directory(reader=tenant, writer=DryRunDirectory(tenant, policy.upn_domain))
+    return Directory(reader=tenant, writer=tenant)
 
 
 def build_app(settings: Settings) -> FastMCP:

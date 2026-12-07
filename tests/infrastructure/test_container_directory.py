@@ -1,0 +1,59 @@
+"""DRY_RUN must decide, in one place, whether a write can reach the directory."""
+
+from pathlib import Path
+
+import pytest
+
+from jml_mcp.adapters.graph.dry_run import DryRunDirectory
+from jml_mcp.adapters.graph.in_memory import InMemoryDirectory
+from jml_mcp.core.entities.directory import ChangeOutcome
+from jml_mcp.infrastructure.config import Settings
+from jml_mcp.infrastructure.container import build_directory
+
+CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
+CONTRACTOR = "tim.bauer@test.example.com"
+
+
+def make(**fields: object) -> Settings:
+    return Settings(_env_file=None, config_dir=CONFIG_DIR, **fields)  # type: ignore[arg-type]
+
+
+def test_dry_run_true_wraps_the_writer(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DRY_RUN", raising=False)
+    directory = build_directory(make(dry_run=True))
+    assert isinstance(directory.writer, DryRunDirectory)
+    assert isinstance(directory.reader, InMemoryDirectory)
+
+
+def test_dry_run_is_the_default_when_nothing_is_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DRY_RUN", raising=False)
+    assert isinstance(build_directory(make()).writer, DryRunDirectory)
+
+
+def test_dry_run_false_does_not_wrap_the_writer() -> None:
+    directory = build_directory(make(dry_run=False))
+    assert not isinstance(directory.writer, DryRunDirectory)
+    assert directory.writer is directory.reader
+
+
+async def test_a_write_in_dry_run_leaves_the_directory_as_it_was() -> None:
+    directory = build_directory(make(dry_run=True))
+    before = await directory.reader.get_account(CONTRACTOR)
+    result = await directory.writer.add_group(CONTRACTOR, "GRP-Sales")
+    assert result.outcome is ChangeOutcome.SIMULATED
+    assert await directory.reader.get_account(CONTRACTOR) == before
+
+
+async def test_a_write_without_dry_run_changes_the_fake() -> None:
+    directory = build_directory(make(dry_run=False))
+    result = await directory.writer.add_group(CONTRACTOR, "GRP-Sales")
+    account = await directory.reader.get_account(CONTRACTOR)
+    assert result.outcome is ChangeOutcome.APPLIED
+    assert account is not None and "GRP-Sales" in account.groups
+
+
+async def test_the_demo_directory_holds_the_people_of_the_synthetic_company() -> None:
+    directory = build_directory(make())
+    account = await directory.reader.get_account(CONTRACTOR)
+    assert account is not None and account.groups == {"GRP-Contractors"}
+    assert account.licenses == {"M365_BUSINESS_BASIC"} and account.usage_location == "DE"
