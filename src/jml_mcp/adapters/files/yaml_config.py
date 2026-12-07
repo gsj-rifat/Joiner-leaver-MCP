@@ -5,6 +5,7 @@ import yaml
 from pydantic import TypeAdapter
 
 from jml_mcp.core.entities.config import OrgPolicy, RoleMatrix
+from jml_mcp.core.entities.directory import DirectorySeed
 from jml_mcp.core.entities.ticket import Ticket
 
 
@@ -23,3 +24,7 @@ def load_org_policy(path: Path) -> OrgPolicy:
 
 def load_tickets(path: Path) -> list[Ticket]:
     return TypeAdapter(list[Ticket]).validate_python(_read(path))
+
+
+def load_directory_seed(path: Path) -> list[DirectorySeed]:
+    return TypeAdapter(list[DirectorySeed]).validate_python(_read(path))

@@ -1,0 +1,76 @@
+# Synthetic people for the in-memory directory, used for local runs and demos.
+# Every person is invented. Groups and the licence follow from the role in roles.yaml.
+# The people are the same as in evals/data/directory.json, and a test keeps them in step.
+
+- upn: katrin.albrecht@test.example.com
+  display_name: Katrin Albrecht
+  role: it_support
+- upn: stefan.vogel@test.example.com
+  display_name: Stefan Vogel
+  role: management
+- upn: petra.brandt@test.example.com
+  display_name: Petra Brandt
+  role: sales
+- upn: joerg.keller@test.example.com
+  display_name: Jörg Keller
+  role: accounting
+- upn: sabine.roth@test.example.com
+  display_name: Sabine Roth
+  role: warehouse
+- upn: anna.schmidt@test.example.com
+  display_name: Anna Schmidt
+  role: accounting
+- upn: anna.schmidt2@test.example.com
+  display_name: Anna Schmidt
+  role: sales
+- upn: thomas.mueller@test.example.com
+  display_name: Thomas Müller
+  role: warehouse
+- upn: thomas.muellner@test.example.com
+  display_name: Thomas Müllner
+  role: sales
+- upn: markus.weber@test.example.com
+  display_name: Markus Weber
+  role: sales
+- upn: marcus.weber@test.example.com
+  display_name: Marcus Weber
+  role: it_support
+- upn: lena.hoffmann@test.example.com
+  display_name: Lena Hoffmann
+  role: accounting
+- upn: felix.neumann@test.example.com
+  display_name: Felix Neumann
+  role: sales
+- upn: julia.krause@test.example.com
+  display_name: Julia Krause
+  role: it_support
+- upn: david.lang@test.example.com
+  display_name: David Lang
+  role: warehouse
+- upn: mehmet.yilmaz@test.example.com
+  display_name: Mehmet Yilmaz
+  role: warehouse
+- upn: sophie.wagner@test.example.com
+  display_name: Sophie Wagner
+  role: accounting
+- upn: jan-luca.schroeder@test.example.com
+  display_name: Jan-Luca Schröder
+  role: sales
+- upn: olga.petrova@test.example.com
+  display_name: Olga Petrova
+  role: warehouse
+- upn: ben.fischer@test.example.com
+  display_name: Ben Fischer
+  role: it_support
+- upn: clara.zimmer@test.example.com
+  display_name: Clara Zimmer
+  role: management
+- upn: tim.bauer@test.example.com
+  display_name: Tim Bauer
+  role: external_contractor
+- upn: nadine.krueger@test.example.com
+  display_name: Nadine Krüger
+  role: accounting
+- upn: paul.engel@test.example.com
+  display_name: Paul Engel
+  role: external_contractor

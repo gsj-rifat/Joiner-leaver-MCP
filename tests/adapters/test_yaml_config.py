@@ -3,14 +3,18 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from evals.directory import load_directory
 from jml_mcp.adapters.files.yaml_config import (
+    load_directory_seed,
     load_org_policy,
     load_role_matrix,
     load_tickets,
 )
+from jml_mcp.core.logic.directory_seed import build_accounts
 from jml_mcp.core.logic.settings_builder import build_policy_settings
 
-CONFIG = Path(__file__).resolve().parents[2] / "config"
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT / "config"
 
 
 def test_role_matrix_has_the_expected_roles() -> None:
@@ -87,6 +91,33 @@ def test_demo_tickets_load_and_have_unique_keys() -> None:
     keys = [ticket.issue_key for ticket in tickets]
     assert keys == ["HR-101", "HR-102", "HR-103"]
     assert all(ticket.created.tzinfo is not None for ticket in tickets)
+
+
+def test_demo_directory_has_every_person_of_the_eval_directory() -> None:
+    seeds = {seed.upn: seed for seed in load_directory_seed(CONFIG / "demo_directory.yaml")}
+    assert len(seeds) == len(load_directory_seed(CONFIG / "demo_directory.yaml"))
+    for upn, person in load_directory(ROOT / "evals" / "data" / "directory.json").items():
+        assert upn in seeds, upn
+        assert (seeds[upn].display_name, seeds[upn].role) == (person.display_name, person.role)
+
+
+def test_demo_directory_builds_accounts_for_the_real_role_matrix() -> None:
+    matrix = load_role_matrix(CONFIG / "roles.yaml")
+    policy = load_org_policy(CONFIG / "policy.yaml")
+    seeds = load_directory_seed(CONFIG / "demo_directory.yaml")
+    accounts = build_accounts(seeds, matrix, policy.usage_location)
+    assert len(accounts) == len(seeds)
+    assert all(a.upn.endswith("@" + policy.upn_domain) for a in accounts)
+
+
+def test_a_directory_file_with_an_unknown_field_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "directory.yaml"
+    path.write_text(
+        "- upn: a@test.example.com\n  display_name: A\n  role: sales\n  is_admin: true\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValidationError):
+        load_directory_seed(path)
 
 
 def test_a_ticket_file_with_an_unknown_field_is_rejected(tmp_path: Path) -> None:
