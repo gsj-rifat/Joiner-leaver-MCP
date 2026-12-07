@@ -230,6 +230,31 @@ messages. The tool returns the ticket as it is. Turning free text into a `Reques
 fields are not structured in the ticket.
 
 `server.py` builds the FastMCP app around a `TicketProvider` and marks `get_request` read-only. It holds no logic.
+
+## Directory access and dry run
+
+`core/interfaces/directory.py` splits the directory in two. `DirectoryReader.get_account(upn)` returns a
+`DirectoryAccount` (upn, display name, enabled, usage location, groups, licences, all by name) or `None`.
+`DirectoryWriter` has one method per step kind: `create_user`, `set_usage_location`, `add_group`, `remove_group`,
+`assign_license`, `remove_license`, `disable_user`, `revoke_sessions`. There is no delete. Each returns a `ChangeResult`
+whose outcome is `applied`, `already_done` (it was in place, so a retry is safe) or `simulated` (dry run).
+The public methods are concrete and check the UPN first with `is_valid_upn`, then call the `_` method an
+implementation provides. Errors: `DirectoryNotFound`, `DirectoryConflict`, `InvalidUpn`, `DirectoryThrottled` (with
+`retry_after_seconds`). They never carry a UPN or a credential.
+
+| Piece | Where | Role |
+|---|---|---|
+| `InMemoryDirectory` | `adapters/graph/in_memory.py` | Stateful fake tenant. `fail_next(error)` injects a failure into the next call |
+| `DryRunDirectory` | `adapters/graph/dry_run.py` | Writer that holds only a reader. Records `planned` changes, never writes, never answers `applied` |
+| `apply_step(writer, step, display_name=)` | `core/logic/step_dispatch.py` | One step becomes one call. It checks no policy. `create_subtask` is not a directory step |
+| `build_accounts` | `core/logic/directory_seed.py` | Expands `config/demo_directory.yaml` people into accounts using the role matrix |
+| `build_directory(settings)` | `infrastructure/container.py` | The only place that reads `DRY_RUN`: true wraps the writer, false uses the fake |
+
+The tools receive a `Directory(reader, writer)`, so they do not know which mode they run in. The policy engine still
+decides whether a step may run. This layer only guarantees that in dry run nothing can be written.
+Tests: `tests/contract/test_directory_contract.py` (any provider that really writes, the fake for now),
+`tests/adapters/test_dry_run_directory.py` (the inner directory never changes, never `applied`) and
+`tests/infrastructure/test_container_directory.py` (`DRY_RUN` true wraps, false does not).
 `infrastructure/container.py` picks the provider (`build_ticket_provider`) and builds the app (`build_app`).
 `python -m jml_mcp` serves it over Streamable HTTP on `MCP_HOST` and `MCP_PORT` (default `127.0.0.1:8000`, path `/mcp`).
 There is no inbound authentication yet, so the default binds to the local machine only.
