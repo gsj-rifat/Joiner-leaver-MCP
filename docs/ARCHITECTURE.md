@@ -238,6 +238,8 @@ fields are not structured in the ticket.
 `DirectoryWriter` has one method per step kind: `create_user`, `set_usage_location`, `add_group`, `remove_group`,
 `assign_license`, `remove_license`, `disable_user`, `revoke_sessions`. There is no delete. Each returns a `ChangeResult`
 whose outcome is `applied`, `already_done` (it was in place, so a retry is safe) or `simulated` (dry run).
+`create_user` always creates the account disabled. `revoke_sessions` is the one write that answers `applied` on
+every call, because a new sign-in can happen between two calls.
 The public methods are concrete and check the UPN first with `is_valid_upn`, then call the `_` method an
 implementation provides. Errors: `DirectoryNotFound`, `DirectoryConflict`, `InvalidUpn`, `DirectoryThrottled` (with
 `retry_after_seconds`). They never carry a UPN or a credential.
@@ -245,7 +247,7 @@ implementation provides. Errors: `DirectoryNotFound`, `DirectoryConflict`, `Inva
 | Piece | Where | Role |
 |---|---|---|
 | `InMemoryDirectory` | `adapters/graph/in_memory.py` | Stateful fake tenant. `fail_next(error)` injects a failure into the next call |
-| `DryRunDirectory` | `adapters/graph/dry_run.py` | Writer that holds only a reader. Records `planned` changes, never writes, never answers `applied` |
+| `DryRunDirectory` | `adapters/graph/dry_run.py` | Writer that holds only a reader. Records `planned` changes, never writes, never answers `applied`. Refuses a licence without a usage location unless the run simulated one. Cannot see unknown groups or licences |
 | `apply_step(writer, step, display_name=)` | `core/logic/step_dispatch.py` | One step becomes one call. It checks no policy. `create_subtask` is not a directory step |
 | `build_accounts` | `core/logic/directory_seed.py` | Expands `config/demo_directory.yaml` people into accounts using the role matrix |
 | `build_directory(settings)` | `infrastructure/container.py` | The only place that reads `DRY_RUN`: true wraps the writer, false uses the fake |

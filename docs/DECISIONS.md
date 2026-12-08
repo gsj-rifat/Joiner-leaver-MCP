@@ -87,9 +87,9 @@ See [HOME.md](HOME.md) for the overview.
 
 - **Decision:**
   1. The directory is split into `DirectoryReader` (`get_account`) and `DirectoryWriter` (one typed method per step kind: create, usage location, add and remove group, assign and remove licence, disable, revoke sessions). There is no delete method. Names are used everywhere, not ids: the real adapter will map group names and licence names to Graph ids.
-  2. Every write is idempotent by state and answers `APPLIED`, `ALREADY_DONE` or `SIMULATED`, so a retry never duplicates anything.
+  2. Every write answers `APPLIED`, `ALREADY_DONE` or `SIMULATED`. All but one are idempotent by state, so a retry never duplicates anything. `revoke_sessions` answers `APPLIED` every time for a user who exists, because a new sign-in can happen between two calls. `create_user` always creates a disabled account, as the onboarding runbook requires, and leaves an existing account untouched.
   3. The base classes check the UPN with the strict `is_valid_upn` before an implementation runs, like the ticket provider does with keys. A bad UPN raises `InvalidUpn` without echoing it.
-  4. `DryRunDirectory` implements the writer but holds only a reader. It has no write path to forget. It tells a change that would happen (`SIMULATED`) from one already in place (`ALREADY_DONE`), treats a user who does not exist yet as simulated because an earlier step creates them, and never answers `APPLIED`.
+  4. `DryRunDirectory` implements the writer but holds only a reader. It has no write path to forget. It tells a change that would happen (`SIMULATED`) from one already in place (`ALREADY_DONE`), treats a user who does not exist yet as simulated because an earlier step creates them, and never answers `APPLIED`. It refuses a licence for an existing user without a usage location, as the directory would, unless the same run already simulated a location for that user. It cannot see the tenant's groups and licences, so an unknown one previews as `SIMULATED` where the directory would answer not found.
   5. `build_directory` in `container.py` is the one place that reads `DRY_RUN`: true (the default) wraps the writer, false uses the fake itself. No new setting was added, to avoid another unused one like `TICKET_BACKEND`.
   6. The fake (`InMemoryDirectory`) is seeded from `config/demo_directory.yaml` (the same people as the eval directory, a test keeps them in step), expanded to accounts by `core/logic/directory_seed.py` from the role matrix. It has failure injection for testing retries and throttling. It enforces no policy: the policy engine is the only place that decides what is allowed.
 - **Context:** No Entra tenant is set up. The Graph API was not checked against its current documentation, so the interface avoids Graph shapes. Two rules of Graph that matter for plan order are copied into the fake from memory and are unverified: a UPN is unique whatever its case, and a licence needs a usage location first.
@@ -98,6 +98,8 @@ See [HOME.md](HOME.md) for the overview.
 
 ## Open decisions
 
+- Whether the dry-run preview should also see the tenant's groups and licences (a catalog check on the reader), or rely on the policy allowlists to keep unknown ones out.
+- Enabling a joiner on the start date: there is no `enable_user` step kind, so an account created disabled cannot be enabled through this system yet.
 - Where `create_user` gets its display name (a new `display_name` param changes the plan hash and the gold plans), how the initial password reaches the new employee, and what rolling back `create_user` means.
 - Hosted database for audit and checkpoints (start with SQLite locally).
 - Jira plan and project type. Verify plan limits before relying on automation features.
