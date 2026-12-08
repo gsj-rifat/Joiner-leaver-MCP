@@ -62,8 +62,9 @@ class InMemoryDirectory(DirectoryProvider):
         self._gate()
         if upn.casefold() in self._accounts:
             return _IN_PLACE
-        self._accounts[upn.casefold()] = DirectoryAccount(upn=upn, display_name=display_name)
-        return ChangeResult(outcome=ChangeOutcome.APPLIED, detail="user created")
+        new = DirectoryAccount(upn=upn, display_name=display_name, enabled=False)
+        self._accounts[upn.casefold()] = new
+        return ChangeResult(outcome=ChangeOutcome.APPLIED, detail="user created, disabled")
 
     async def _set_usage_location(self, upn: str, location: str) -> ChangeResult:
         self._gate()

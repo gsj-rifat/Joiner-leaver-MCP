@@ -58,15 +58,14 @@ async def test_a_known_account_is_returned_and_an_unknown_one_is_none(
     assert await directory.get_account(GHOST) is None
 
 
-async def test_creating_a_user_works_once_and_never_overwrites(
-    directory: DirectoryProvider,
-) -> None:
+async def test_a_new_user_is_created_once_and_disabled(directory: DirectoryProvider) -> None:
+    """The runbook keeps a joiner disabled until the start date. No call creates one enabled."""
     first = await directory.create_user(NEW, "New Person")
     again = await directory.create_user(NEW, "Someone Else")
     account = await directory.get_account(NEW)
     assert (first.outcome, again.outcome) == (APPLIED, DONE)
     assert account is not None and account.display_name == "New Person"
-    assert account.enabled and not account.groups and not account.licenses
+    assert not account.enabled and not account.groups and not account.licenses
 
 
 async def test_creating_an_existing_user_changes_nothing(directory: DirectoryProvider) -> None:
@@ -110,7 +109,9 @@ async def test_disabling_keeps_the_account_and_what_it_holds(directory: Director
     assert account.groups == {"GRP-A"} and account.licenses == {"SKU-A"}
 
 
-async def test_revoking_sessions_works_for_a_known_user(directory: DirectoryProvider) -> None:
+async def test_revoking_sessions_is_applied_every_time(directory: DirectoryProvider) -> None:
+    """The one write that is never ALREADY_DONE: a new sign-in can happen between two calls."""
+    assert (await directory.revoke_sessions(ANNA)).outcome is APPLIED
     assert (await directory.revoke_sessions(ANNA)).outcome is APPLIED
 
 

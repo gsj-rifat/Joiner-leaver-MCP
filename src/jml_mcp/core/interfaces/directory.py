@@ -52,13 +52,16 @@ class DirectoryReader(UpnGuard, ABC):
 
 
 class DirectoryWriter(UpnGuard, ABC):
-    """Write access. Every change is idempotent by state: repeating it answers ALREADY_DONE.
+    """Write access. Every change but one is idempotent by state: repeating it answers
+    ALREADY_DONE. `revoke_sessions` answers APPLIED every time for a user who exists, because
+    a new sign-in can happen between two calls.
 
     There is deliberately no way to delete a user. Implementations provide the `_` methods.
     Which changes are allowed is the policy engine's job, not this layer's.
     """
 
     async def create_user(self, upn: str, display_name: str) -> ChangeResult:
+        """Always creates the account disabled. An existing account is left exactly as it is."""
         self._require_upn(upn)
         return await self._create_user(upn, display_name)
 
