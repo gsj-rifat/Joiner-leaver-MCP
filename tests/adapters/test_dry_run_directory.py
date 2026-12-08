@@ -7,14 +7,20 @@ import pytest
 from jml_mcp.adapters.graph.dry_run import DryRunDirectory
 from jml_mcp.adapters.graph.in_memory import InMemoryDirectory
 from jml_mcp.core.entities.directory import ChangeOutcome, ChangeResult, DirectoryAccount
-from jml_mcp.core.interfaces.directory import DirectoryReader, DirectoryThrottled, InvalidUpn
+from jml_mcp.core.interfaces.directory import (
+    DirectoryConflict,
+    DirectoryReader,
+    DirectoryThrottled,
+    InvalidUpn,
+)
 
 from ..factories import DOMAIN
 
 ANNA = "anna.test@test.example.com"
 DISABLED = "gone.user@test.example.com"
+NO_LOCATION = "no.location@test.example.com"
 NEW = "new.person@test.example.com"
-KNOWN = (ANNA, DISABLED)
+KNOWN = (ANNA, DISABLED, NO_LOCATION)
 Write = Callable[[DryRunDirectory, str], Awaitable[ChangeResult]]
 
 
@@ -27,7 +33,10 @@ def _accounts() -> list[DirectoryAccount]:
             groups=frozenset({"GRP-A"}),
             licenses=frozenset({"SKU-A"}),
         ),
-        DirectoryAccount(upn=DISABLED, display_name="Gone User", enabled=False),
+        DirectoryAccount(
+            upn=DISABLED, display_name="Gone User", enabled=False, usage_location="DE"
+        ),
+        DirectoryAccount(upn=NO_LOCATION, display_name="No Location"),
     ]
 
 
@@ -91,6 +100,40 @@ async def test_a_user_who_does_not_exist_yet_is_simulated_and_never_not_found() 
     dry = DryRunDirectory(_inner(), DOMAIN)
     for name in WRITES:
         assert (await WRITES[name](dry, NEW)).outcome is ChangeOutcome.SIMULATED, name
+
+
+async def test_a_licence_without_a_usage_location_is_refused_as_the_directory_would() -> None:
+    inner = _inner()
+    dry = DryRunDirectory(inner, DOMAIN)
+    with pytest.raises(DirectoryConflict):
+        await dry.assign_license(NO_LOCATION, "SKU-A")
+    assert dry.planned == ()
+    with pytest.raises(DirectoryConflict):
+        await inner.assign_license(NO_LOCATION, "SKU-A")
+
+
+async def test_a_location_simulated_earlier_in_the_run_counts_for_the_licence() -> None:
+    """A correct plan sets the location first. Its preview must not fail on the licence."""
+    inner = _inner()
+    dry = DryRunDirectory(inner, DOMAIN)
+    assert (await dry.set_usage_location(NO_LOCATION, "DE")).outcome is ChangeOutcome.SIMULATED
+    assert (await dry.assign_license(NO_LOCATION, "SKU-A")).outcome is ChangeOutcome.SIMULATED
+    account = await inner.get_account(NO_LOCATION)
+    assert account is not None and account.usage_location is None
+
+
+async def test_a_location_simulated_for_someone_else_does_not_count() -> None:
+    dry = DryRunDirectory(_inner(), DOMAIN)
+    await dry.set_usage_location(ANNA, "FR")
+    with pytest.raises(DirectoryConflict):
+        await dry.assign_license(NO_LOCATION.upper().replace("TEST.EXAMPLE.COM", DOMAIN), "SKU-A")
+
+
+async def test_a_licence_already_held_is_already_done_even_without_a_location() -> None:
+    accounts = [DirectoryAccount(upn=NEW, display_name="N", licenses=frozenset({"SKU-A"}))]
+    reader = InMemoryDirectory(accounts, DOMAIN, groups=set(), licenses={"SKU-A"})
+    result = await DryRunDirectory(reader, DOMAIN).assign_license(NEW, "SKU-A")
+    assert result.outcome is ChangeOutcome.ALREADY_DONE
 
 
 async def test_every_call_is_recorded_in_order_and_the_log_cannot_be_edited() -> None:
