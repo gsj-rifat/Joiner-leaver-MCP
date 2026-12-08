@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from jml_mcp.core.entities.directory import ChangeResult, DirectoryAccount
@@ -124,8 +125,9 @@ class DirectoryProvider(DirectoryReader, DirectoryWriter):
 
 @dataclass(frozen=True)
 class Directory:
-    """What the tools use: the state to read and the writer to change it. In dry run the writer
-    is a wrapper that cannot write, so the tools never need to know which mode they are in."""
+    """What the tools use: the state to read, and a fresh writer for each plan. In dry run that
+    writer is a wrapper that cannot write and remembers what it simulated for this plan only, so
+    nothing leaks from one ticket into the next. The tools never know which mode they are in."""
 
     reader: DirectoryReader
-    writer: DirectoryWriter
+    writer_for_plan: Callable[[], DirectoryWriter]

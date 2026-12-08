@@ -36,8 +36,8 @@ def build_ticket_provider(settings: Settings) -> TicketProvider:
 
 
 def build_directory(settings: Settings) -> Directory:
-    """The fake tenant. With DRY_RUN the writer is a wrapper that holds only a reader, so nothing
-    can be written. Without it the writer is the fake itself. This is the one place that decides."""
+    """The fake tenant. With DRY_RUN each plan gets a new wrapper that holds only a reader, so
+    nothing can be written. Without it the writer is the fake itself. The one place that decides."""
     matrix = load_role_matrix(settings.config_dir / "roles.yaml")
     policy = load_org_policy(settings.config_dir / "policy.yaml")
     seeds = load_directory_seed(settings.config_dir / "demo_directory.yaml")
@@ -48,8 +48,9 @@ def build_directory(settings: Settings) -> Directory:
         licenses={role.license for role in matrix.roles.values()},
     )
     if settings.dry_run:
-        return Directory(reader=tenant, writer=DryRunDirectory(tenant, policy.upn_domain))
-    return Directory(reader=tenant, writer=tenant)
+        domain = policy.upn_domain
+        return Directory(reader=tenant, writer_for_plan=lambda: DryRunDirectory(tenant, domain))
+    return Directory(reader=tenant, writer_for_plan=lambda: tenant)
 
 
 def build_app(settings: Settings) -> FastMCP:

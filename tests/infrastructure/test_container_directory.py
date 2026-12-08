@@ -21,32 +21,39 @@ def make(**fields: object) -> Settings:
 def test_dry_run_true_wraps_the_writer(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DRY_RUN", raising=False)
     directory = build_directory(make(dry_run=True))
-    assert isinstance(directory.writer, DryRunDirectory)
+    assert isinstance(directory.writer_for_plan(), DryRunDirectory)
     assert isinstance(directory.reader, InMemoryDirectory)
+
+
+def test_dry_run_gives_every_plan_its_own_wrapper() -> None:
+    """A wrapper remembers what it simulated, so sharing one would leak between tickets."""
+    directory = build_directory(make(dry_run=True))
+    assert directory.writer_for_plan() is not directory.writer_for_plan()
 
 
 def test_dry_run_is_the_default_when_nothing_is_set(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DRY_RUN", raising=False)
-    assert isinstance(build_directory(make()).writer, DryRunDirectory)
+    assert isinstance(build_directory(make()).writer_for_plan(), DryRunDirectory)
 
 
 def test_dry_run_false_does_not_wrap_the_writer() -> None:
     directory = build_directory(make(dry_run=False))
-    assert not isinstance(directory.writer, DryRunDirectory)
-    assert directory.writer is directory.reader
+    writer = directory.writer_for_plan()
+    assert not isinstance(writer, DryRunDirectory)
+    assert writer is directory.reader and directory.writer_for_plan() is writer
 
 
 async def test_a_write_in_dry_run_leaves_the_directory_as_it_was() -> None:
     directory = build_directory(make(dry_run=True))
     before = await directory.reader.get_account(CONTRACTOR)
-    result = await directory.writer.add_group(CONTRACTOR, "GRP-Sales")
+    result = await directory.writer_for_plan().add_group(CONTRACTOR, "GRP-Sales")
     assert result.outcome is ChangeOutcome.SIMULATED
     assert await directory.reader.get_account(CONTRACTOR) == before
 
 
 async def test_a_write_without_dry_run_changes_the_fake() -> None:
     directory = build_directory(make(dry_run=False))
-    result = await directory.writer.add_group(CONTRACTOR, "GRP-Sales")
+    result = await directory.writer_for_plan().add_group(CONTRACTOR, "GRP-Sales")
     account = await directory.reader.get_account(CONTRACTOR)
     assert result.outcome is ChangeOutcome.APPLIED
     assert account is not None and "GRP-Sales" in account.groups
