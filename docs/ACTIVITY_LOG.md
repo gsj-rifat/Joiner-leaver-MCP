@@ -68,6 +68,8 @@ results.
 ## Tech debt
 
 - `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`. `build_policy_settings` and the role matrix are not wired into the server yet, and no tool writes yet.
+- There is no `enable_user` step kind. `create_user` makes a disabled account, as the runbook says, but nothing can enable it on the start date yet.
+- The dry-run preview cannot see the tenant's groups and licences, so an unknown one previews as simulated (open decision in [DECISIONS.md](DECISIONS.md)).
 - Before the executor: a plan step has no display name for `create_user`, the initial password is undesigned, and `create_user` can only be rolled back by disabling (see the open decisions in [DECISIONS.md](DECISIONS.md)). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.
