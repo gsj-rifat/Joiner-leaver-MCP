@@ -14,7 +14,8 @@ class DryRunDirectory(DirectoryWriter):
 
     It looks at the current state to tell a change that would happen (SIMULATED) from one that is
     already in place (ALREADY_DONE). A user who does not exist yet is simulated, because an earlier
-    step of the same plan creates them. It never answers APPLIED.
+    step of the same plan creates them. It never answers APPLIED. Use one wrapper per plan: what it
+    simulated counts for the rest of that plan only.
 
     A licence for a user who exists but has no usage location is refused, as the directory would
     refuse it, unless this run already simulated a location for them. It cannot see the tenant's

@@ -99,10 +99,10 @@ def test_all_directory_errors_share_a_base_and_the_throttle_says_when_to_retry()
     assert DirectoryThrottled(retry_after_seconds=7).retry_after_seconds == 7
 
 
-def test_the_directory_bundle_holds_a_reader_and_a_writer_and_is_frozen() -> None:
+def test_the_directory_bundle_hands_out_a_writer_per_plan_and_is_frozen() -> None:
     spy = SpyDirectory()
-    bundle = Directory(reader=spy, writer=spy)
-    assert bundle.reader is spy and bundle.writer is spy
+    bundle = Directory(reader=spy, writer_for_plan=lambda: spy)
+    assert bundle.reader is spy and bundle.writer_for_plan() is spy
     with pytest.raises(dataclasses.FrozenInstanceError):
         bundle.reader = spy  # type: ignore[misc]
 

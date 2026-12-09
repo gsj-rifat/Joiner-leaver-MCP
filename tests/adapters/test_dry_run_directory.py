@@ -129,6 +129,17 @@ async def test_a_location_simulated_for_someone_else_does_not_count() -> None:
         await dry.assign_license(NO_LOCATION.upper().replace("TEST.EXAMPLE.COM", DOMAIN), "SKU-A")
 
 
+async def test_a_new_wrapper_around_the_same_reader_starts_clean() -> None:
+    """One wrapper per plan: a location simulated for one ticket must not count for the next."""
+    inner = _inner()
+    first = DryRunDirectory(inner, DOMAIN)
+    await first.set_usage_location(NO_LOCATION, "DE")
+    second = DryRunDirectory(inner, DOMAIN)
+    with pytest.raises(DirectoryConflict):
+        await second.assign_license(NO_LOCATION, "SKU-A")
+    assert second.planned == ()
+
+
 async def test_a_licence_already_held_is_already_done_even_without_a_location() -> None:
     accounts = [DirectoryAccount(upn=NEW, display_name="N", licenses=frozenset({"SKU-A"}))]
     reader = InMemoryDirectory(accounts, DOMAIN, groups=set(), licenses={"SKU-A"})
