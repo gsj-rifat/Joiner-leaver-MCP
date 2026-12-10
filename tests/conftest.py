@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from jml_mcp.core.entities.plan import Plan, Risk, Step, StepKind
+from jml_mcp.core.entities.plan import Plan, Step, StepKind
 from jml_mcp.core.entities.request import RequestType
 
 from .factories import CREATED_AT, USER, PlanFactory, StepFactory
@@ -15,8 +15,6 @@ def make_step() -> StepFactory:
             "id": step_id,
             "kind": kind,
             "target": USER,
-            "reversible": True,
-            "risk": Risk.LOW,
         }
         return Step(**(fields | overrides))
 

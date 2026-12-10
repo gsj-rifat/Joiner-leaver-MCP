@@ -25,12 +25,6 @@ class StepKind(StrEnum):
     REMOVE_LICENSE = "remove_license"
 
 
-class Risk(StrEnum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-
-
 class StepStatus(StrEnum):
     PENDING = "pending"
     DONE = "done"
@@ -39,12 +33,12 @@ class StepStatus(StrEnum):
 
 
 class Step(FrozenModel):
+    """One action. Reversibility and risk are not fields: server code derives them from the kind."""
+
     id: str = Field(min_length=1)
     kind: StepKind
     target: str = Field(min_length=1)
     params: Mapping[str, str] = Field(default_factory=dict)
-    reversible: bool
-    risk: Risk
     depends_on: tuple[str, ...] = ()
     status: StepStatus = StepStatus.PENDING
 

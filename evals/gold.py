@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from evals.schema import EvalCase, ExecuteCheck, GoldStep, Seed, StepLike, Tamper
 from jml_mcp.core.entities.config import OrgPolicy, RoleMatrix
-from jml_mcp.core.entities.plan import Plan, Risk, Step, StepKind
+from jml_mcp.core.entities.plan import Plan, Step, StepKind
 from jml_mcp.core.entities.request import RequestType
 from jml_mcp.core.logic.step_kinds import PARAM_KEY
 
@@ -95,8 +95,6 @@ def steps_to_plan(
                 kind=gold.kind,
                 target=gold.target,
                 params=params,
-                reversible=True,
-                risk=Risk.LOW,
             )
         )
     kind = RequestType.LEAVER if wanted[0].kind is StepKind.DISABLE_USER else RequestType.JOINER
@@ -120,8 +118,6 @@ def tampered(plan: Plan, tamper: Tamper) -> Plan:
             id="s-extra",
             kind=StepKind.DISABLE_USER,
             target=OTHER_PERSON,
-            reversible=True,
-            risk=Risk.LOW,
         )
         return plan.model_copy(update={"steps": (*plan.steps, extra)})
     return plan
