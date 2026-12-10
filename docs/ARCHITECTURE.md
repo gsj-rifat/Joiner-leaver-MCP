@@ -247,16 +247,17 @@ implementation provides. Errors: `DirectoryNotFound`, `DirectoryConflict`, `Inva
 | Piece | Where | Role |
 |---|---|---|
 | `InMemoryDirectory` | `adapters/graph/in_memory.py` | Stateful fake tenant. `fail_next(error)` injects a failure into the next call |
-| `DryRunDirectory` | `adapters/graph/dry_run.py` | Writer that holds only a reader. Records `planned` changes, never writes, never answers `applied`. Refuses a licence without a usage location unless the run simulated one. Cannot see unknown groups or licences |
+| `DryRunDirectory` | `adapters/graph/dry_run.py` | Writer that holds only a reader. Records `planned` changes, never writes, never answers `applied`. Refuses a licence without a usage location unless this plan simulated one. One per plan. Does not check that a group or licence exists (ADR-011 amendment) |
 | `apply_step(writer, step, display_name=)` | `core/logic/step_dispatch.py` | One step becomes one call. It checks no policy. `create_subtask` is not a directory step |
 | `build_accounts` | `core/logic/directory_seed.py` | Expands `config/demo_directory.yaml` people into accounts using the role matrix |
-| `build_directory(settings)` | `infrastructure/container.py` | The only place that reads `DRY_RUN`: true wraps the writer, false uses the fake |
+| `build_directory(settings)` | `infrastructure/container.py` | The only place that reads `DRY_RUN`: true gives a new wrapper per plan, false the fake |
 
-The tools receive a `Directory(reader, writer)`, so they do not know which mode they run in. The policy engine still
+The tools receive a `Directory(reader, writer_for_plan)` and call `writer_for_plan()` once at the start of each plan,
+so they do not know which mode they run in, and nothing a dry-run preview simulated carries over to another ticket. The policy engine still
 decides whether a step may run. This layer only guarantees that in dry run nothing can be written.
 Tests: `tests/contract/test_directory_contract.py` (any provider that really writes, the fake for now),
 `tests/adapters/test_dry_run_directory.py` (the inner directory never changes, never `applied`) and
-`tests/infrastructure/test_container_directory.py` (`DRY_RUN` true wraps, false does not).
+`tests/infrastructure/test_container_directory.py` (`DRY_RUN` true wraps with a new wrapper per plan, false does not).
 `infrastructure/container.py` picks the provider (`build_ticket_provider`) and builds the app (`build_app`).
 `python -m jml_mcp` serves it over Streamable HTTP on `MCP_HOST` and `MCP_PORT` (default `127.0.0.1:8000`, path `/mcp`).
 There is no inbound authentication yet, so the default binds to the local machine only.
