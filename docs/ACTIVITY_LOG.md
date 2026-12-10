@@ -41,6 +41,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-11 | Ticket layer and server skeleton: `TicketProvider`, in-memory fake, issue key and text checks, `get_request` read tool, FastMCP server over Streamable HTTP, entry point `python -m jml_mcp` (396 tests) |
 | 2026-12-13 | Policy hardening and CI: role scope, params and allowlists, dependency cycles, read-only step params, ticket key checks, mypy over `src` and `evals`, eval gate in CI (538 tests) |
 | 2026-12-17 | Directory layer: reader and writer interfaces, fake Entra, dry-run wrapper that holds only a reader, `apply_step` dispatch, `DRY_RUN` wired in `build_directory` (723 tests) |
+| 2026-12-19 | Dependency upgrade: FastMCP 4.2.8 to 4.2.10 (security fixes, loopback `Host` and `Origin` check verified by running the server), ruff 0.17.6 to 0.17.8, floors raised in `pyproject.toml` (729 tests) |
 
 ## Planned order
 

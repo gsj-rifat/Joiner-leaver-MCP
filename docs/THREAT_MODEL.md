@@ -91,7 +91,9 @@ Filled in as the system is built and tested.
   known invisible characters, and caps the length. It cannot stop an instruction written in plain words, and the list of
   invisible characters is a denylist that Unicode can outgrow. Stacked combining marks are not capped. Safety rests on the
   policy engine and the human approval, never on this filter.
-- **The server has no inbound authentication yet.** It binds to `127.0.0.1` by default. Nothing may expose it before
+- **The server has no inbound authentication yet.** It binds to `127.0.0.1` by default. Since FastMCP 4.2.9 the server
+  also rejects requests whose `Host` or `Origin` header names another host, which blocks DNS rebinding from a local
+  browser. This is not authentication: any local process can still call it. Nothing may expose it before
   authentication exists.
 
 ## Reference
