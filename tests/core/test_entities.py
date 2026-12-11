@@ -35,6 +35,15 @@ def test_step_rejects_unknown_fields(make_step: StepFactory) -> None:
         make_step(is_admin=True)
 
 
+@pytest.mark.parametrize("field", [{"reversible": True}, {"risk": "low"}])
+def test_step_takes_no_reversibility_or_risk_from_the_planner(
+    make_step: StepFactory, field: dict[str, object]
+) -> None:
+    """Both follow from the step kind in server code (`core/logic/step_kinds.py`)."""
+    with pytest.raises(ValidationError):
+        make_step(**field)
+
+
 def test_step_rejects_empty_id(make_step: StepFactory) -> None:
     with pytest.raises(ValidationError):
         make_step(step_id="")

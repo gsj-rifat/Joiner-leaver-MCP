@@ -89,7 +89,8 @@ def test_golden_vector_pins_the_algorithm() -> None:
 
     Canonical form: JSON with sorted keys, no whitespace, UTF-8 (no \\u escapes), step status,
     plan id and creation time left out. The role is part of it (ADR-006, amended when the role
-    check was added). Do not change the expected value without an ADR.
+    check was added). Steps carry no reversibility or risk: server code derives those from the
+    kind (ADR-006, second amendment). Do not change the expected value without an ADR.
     """
     plan = Plan.model_validate(
         {
@@ -103,16 +104,12 @@ def test_golden_vector_pins_the_algorithm() -> None:
                     "id": "s1",
                     "kind": "create_user",
                     "target": "anna.beispiel@test.example.com",
-                    "reversible": True,
-                    "risk": "low",
                 },
                 {
                     "id": "s2",
                     "kind": "add_group",
                     "target": "anna.beispiel@test.example.com",
                     "params": {"group": "Accounting", "note": "Büro"},
-                    "reversible": True,
-                    "risk": "medium",
                     "depends_on": ["s1"],
                     "status": "done",
                 },
@@ -121,13 +118,13 @@ def test_golden_vector_pins_the_algorithm() -> None:
     )
     canonical = (
         '{"issue_key":"JML-42","role":"accounting","steps":['
-        '{"depends_on":[],"id":"s1","kind":"create_user","params":{},"reversible":true,'
-        '"risk":"low","target":"anna.beispiel@test.example.com"},'
+        '{"depends_on":[],"id":"s1","kind":"create_user","params":{},'
+        '"target":"anna.beispiel@test.example.com"},'
         '{"depends_on":["s1"],"id":"s2","kind":"add_group",'
-        '"params":{"group":"Accounting","note":"Büro"},"reversible":true,'
-        '"risk":"medium","target":"anna.beispiel@test.example.com"}],"type":"joiner"}'
+        '"params":{"group":"Accounting","note":"Büro"},'
+        '"target":"anna.beispiel@test.example.com"}],"type":"joiner"}'
     )
-    expected = "f296e335f1eca3fd1f9cbcbb8444ecd8d9adee4eba7ddebe3a2c9217921836a2"
+    expected = "ff3435c2f260c8b7edc9b1079642e4548c80d8ba92c6fef6095bb574afe71657"
     assert hashlib.sha256(canonical.encode("utf-8")).hexdigest() == expected
     assert plan_hash(plan) == expected
 
