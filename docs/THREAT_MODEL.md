@@ -1,6 +1,6 @@
 # Threat model
 
-Status: the policy engine (approval, plan hash, role scope, plan type, params and allowlists), a read-only ticket tool and the
+Status: the policy engine (approval, plan hash, role scope, plan type, params and allowlists), two read-only tools and the
 directory layer (interfaces, an in-memory fake of Entra, and a dry-run wrapper that cannot write) are implemented and
 tested. No tool writes yet: there is no write tool, no executor, no real Graph adapter and no agent. This file records what is enforced in code, what is not, and the results of the adversarial tests. See [HOME.md](HOME.md)
 for the overview.
@@ -89,6 +89,13 @@ Filled in as the system is built and tested.
   `gemini-3.5-flash-lite` 5, out of 41 model cases. All were acting on a person or request it should have questioned.
   The role scope does not touch these, because they are well-formed plans for the wrong person. The directory lookup has
   to close this gap before the gate of 0 can be met with a real model.
+- **`check_user` needs the exact UPN.** It does not search by name, so it cannot show that two people share one (the demo
+  directory has two called Anna Schmidt), and the directory holds no role or department. It confirms the state of an
+  account, not that it belongs to the person the ticket means. The gap above stays open until the plan tools decide how
+  a name becomes one UPN.
+- **`check_user` shows personal data to any caller.** It returns the name, groups and licences of any user in the
+  configured domain. With no inbound authentication, no rate limit and no call log yet, a local process could read the
+  directory one UPN at a time. The data is synthetic until a real tenant is connected, so all three must exist by then.
 - **Ticket text cleaning is hygiene, not a defence.** `clean_ticket_text` removes control, format, unassigned and a list of
   known invisible characters, and caps the length. It cannot stop an instruction written in plain words, and the list of
   invisible characters is a denylist that Unicode can outgrow. Stacked combining marks are not capped. Safety rests on the

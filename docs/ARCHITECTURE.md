@@ -36,7 +36,7 @@ The run resumes from a persistent checkpoint, so a restart does not lose a pendi
 | Tool | Kind | Purpose |
 |---|---|---|
 | `get_request(issue_key)` | read | Fetch one ticket, with cleaned and size-capped text. Built (returns the ticket, not a `Request`) |
-| `check_user(upn)` | read | Current state in Entra: exists, enabled, groups, licences |
+| `check_user(upn)` | read | Current state in the directory: exists, enabled, usage location, groups, licences. Built, on the fake |
 | `search_runbook(query, k)` | read | Hybrid search over runbooks, with file and section citations |
 | `plan_joiner(request)` | plan | Validated plan with steps. Stores the plan hash. Reversibility is shown, derived from each step kind |
 | `plan_leaver(request)` | plan | Same for offboarding |
@@ -242,7 +242,15 @@ characters, cuts the summary to 200 and the description to 8000 characters). Fai
 messages. The tool returns the ticket as it is. Turning free text into a `Request` is the planner's job, because the
 fields are not structured in the ticket.
 
-`server.py` builds the FastMCP app around a `TicketProvider` and marks `get_request` read-only. It holds no logic.
+`tools/read.py` also holds `check_user`. It returns a `UserCheck`: `account` (a `DirectoryAccount` or `null`) and `exists`,
+which is derived from it. A user who does not exist is an answer, not an error, because a joiner is expected to be
+missing. A failed lookup is always an error and never reads as "does not exist", which could make a planner create an
+account that is already there. A throttled lookup says how many seconds to wait. The reader refuses a bad UPN before
+the directory is asked. The display name is cleaned like ticket text, put on one line and cut to 200 characters.
+Groups and licences are sorted, so the same state always reads the same.
+
+`server.py` builds the FastMCP app around a `TicketProvider` and a `DirectoryReader` and marks both tools read-only. It
+holds no logic, and it is given no writer.
 
 ## Directory access and dry run
 
