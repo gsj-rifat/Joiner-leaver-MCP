@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from pydantic import Field
+from pydantic import Field, computed_field, field_serializer
 
 from .base import FrozenModel
 
@@ -14,6 +14,23 @@ class DirectoryAccount(FrozenModel):
     usage_location: str | None = None
     groups: frozenset[str] = frozenset()
     licenses: frozenset[str] = frozenset()
+
+    @field_serializer("groups", "licenses")
+    def _dump_sorted(self, value: frozenset[str]) -> list[str]:
+        """A set has no order, so without this the same state could read differently each time."""
+        return sorted(value)
+
+
+class UserCheck(FrozenModel):
+    """What the directory holds for one UPN. A user who does not exist is an answer, not an error.
+    `exists` is derived, so it never disagrees with `account`."""
+
+    account: DirectoryAccount | None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def exists(self) -> bool:
+        return self.account is not None
 
 
 class ChangeOutcome(StrEnum):

@@ -1,14 +1,24 @@
-"""Read tools. They change nothing, and they return ticket text as data to be treated as such."""
+"""Read tools. They change nothing, and they return text people wrote as data, never as orders."""
+
+import math
 
 from fastmcp.exceptions import ToolError
 
+from jml_mcp.core.entities.directory import UserCheck
 from jml_mcp.core.entities.ticket import Ticket
+from jml_mcp.core.interfaces.directory import (
+    DirectoryError,
+    DirectoryReader,
+    DirectoryThrottled,
+    InvalidUpn,
+)
 from jml_mcp.core.interfaces.tickets import TicketError, TicketNotFound, TicketProvider
 from jml_mcp.core.logic.issue_key import is_valid_issue_key
 from jml_mcp.core.logic.ticket_text import clean_ticket_text
 
 SUMMARY_LIMIT = 200
 DESCRIPTION_LIMIT = 8000
+DISPLAY_NAME_LIMIT = 200
 
 
 async def get_request(provider: TicketProvider, issue_key: str) -> Ticket:
@@ -27,3 +37,24 @@ async def get_request(provider: TicketProvider, issue_key: str) -> Ticket:
             "description": clean_ticket_text(ticket.description, DESCRIPTION_LIMIT),
         }
     )
+
+
+async def check_user(reader: DirectoryReader, upn: str) -> UserCheck:
+    """Look up one user. The reader checks the UPN before it asks the directory.
+
+    A failed lookup is always an error. Answering "does not exist" instead could make a planner
+    create an account that is already there.
+    """
+    try:
+        account = await reader.get_account(upn)
+    except InvalidUpn:
+        raise ToolError("not a valid UPN of the configured domain") from None
+    except DirectoryThrottled as error:
+        seconds = math.ceil(error.retry_after_seconds)
+        raise ToolError(f"the directory is busy, try again in {seconds} seconds") from None
+    except DirectoryError:
+        raise ToolError("the directory could not be reached") from None
+    if account is None:
+        return UserCheck(account=None)
+    name = " ".join(clean_ticket_text(account.display_name, DISPLAY_NAME_LIMIT).split())
+    return UserCheck(account=account.model_copy(update={"display_name": name}))
