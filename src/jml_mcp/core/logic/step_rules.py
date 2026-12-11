@@ -2,7 +2,7 @@ from jml_mcp.core.entities.plan import Plan, Step, StepStatus
 from jml_mcp.core.entities.policy import PolicySettings, Violation, ViolationCode
 from jml_mcp.core.logic.param_rules import shape_violations, value_violations
 from jml_mcp.core.logic.role_rules import role_violations
-from jml_mcp.core.logic.step_kinds import GROUP_KINDS, ISSUE_TARGET_KINDS
+from jml_mcp.core.logic.step_kinds import GROUP_KINDS, ISSUE_TARGET_KINDS, KINDS_BY_TYPE
 from jml_mcp.core.logic.upn import is_valid_upn
 
 
@@ -10,12 +10,15 @@ def _violation(step: Step, code: ViolationCode, message: str) -> Violation:
     return Violation(code=code, message=message, step_id=step.id)
 
 
-def static_violations(step: Step, role: str | None, settings: PolicySettings) -> list[Violation]:
-    """Checks that depend only on the step and the plan's role, so they also run on validation.
+def static_violations(step: Step, plan: Plan, settings: PolicySettings) -> list[Violation]:
+    """Checks on the step and its plan's type and role alone, so they also run on validation.
 
     A step with the wrong params is reported as that alone: its values cannot be judged.
     """
     found: list[Violation] = []
+    if step.kind not in KINDS_BY_TYPE[plan.type]:
+        message = f"a {plan.type} plan cannot hold a {step.kind} step"
+        found.append(_violation(step, ViolationCode.KIND_NOT_IN_PLAN_TYPE, message))
     if step.kind not in ISSUE_TARGET_KINDS and not is_valid_upn(step.target, settings.upn_domain):
         message = f"target is not a valid {settings.upn_domain} UPN"
         found.append(_violation(step, ViolationCode.INVALID_UPN, message))
@@ -25,7 +28,7 @@ def static_violations(step: Step, role: str | None, settings: PolicySettings) ->
     if step.kind in GROUP_KINDS and step.params["group"] not in settings.group_allowlist:
         message = "group is not on the allowlist"
         found.append(_violation(step, ViolationCode.GROUP_NOT_ALLOWED, message))
-    return found + role_violations(step, role, settings) + value_violations(step, settings)
+    return found + role_violations(step, plan.role, settings) + value_violations(step, settings)
 
 
 def dependency_violations(plan: Plan, step: Step) -> list[Violation]:
