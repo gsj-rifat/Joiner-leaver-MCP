@@ -54,4 +54,4 @@ def build_directory(settings: Settings) -> Directory:
 
 
 def build_app(settings: Settings) -> FastMCP:
-    return build_server(build_ticket_provider(settings))
+    return build_server(build_ticket_provider(settings), build_directory(settings).reader)
