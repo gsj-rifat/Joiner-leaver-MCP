@@ -4,6 +4,7 @@ import pytest
 
 from jml_mcp.core.entities.plan import Step, StepKind
 from jml_mcp.core.entities.policy import PolicyDecision, ViolationCode
+from jml_mcp.core.entities.request import RequestType
 from jml_mcp.core.interfaces.policy import PolicyEngine
 
 from ..factories import REQUESTER, ApprovalFactory, PlanFactory, StepFactory
@@ -62,7 +63,7 @@ def test_steps_without_a_group_need_no_role(
     make_step: StepFactory,
     make_approval: ApprovalFactory,
 ) -> None:
-    plan = make_plan(steps=(make_step("s1", StepKind.DISABLE_USER),))
+    plan = make_plan(steps=(make_step("s1", StepKind.DISABLE_USER),), type=RequestType.LEAVER)
     assert plan.role is None
     assert engine.check_execute(plan, "s1", make_approval(plan), REQUESTER).allowed
 
@@ -76,7 +77,7 @@ def test_removing_any_allowlisted_group_needs_no_matching_role(
     role: str | None,
 ) -> None:
     removal = make_step("s1", StepKind.REMOVE_GROUP, params={"group": "Accounting"})
-    plan = make_plan(steps=(removal,), role=role)
+    plan = make_plan(steps=(removal,), type=RequestType.LEAVER, role=role)
     assert engine.check_execute(plan, "s1", make_approval(plan), REQUESTER).allowed
 
 

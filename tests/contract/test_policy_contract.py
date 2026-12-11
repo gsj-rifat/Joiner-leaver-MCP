@@ -9,6 +9,7 @@ from jml_mcp.core.entities.policy import (
     PolicySettings,
     ViolationCode,
 )
+from jml_mcp.core.entities.request import RequestType
 from jml_mcp.core.interfaces.policy import PolicyEngine
 
 from ..factories import (
@@ -18,6 +19,7 @@ from ..factories import (
     EngineFactory,
     PlanFactory,
     StepFactory,
+    plan_type_for,
 )
 
 Code = ViolationCode
@@ -155,7 +157,8 @@ def test_groups_outside_the_allowlist_are_rejected(
     group: str,
     kind: StepKind,
 ) -> None:
-    risky = make_plan(steps=(make_step("s1", kind, params={"group": group}),), role="sales")
+    step = make_step("s1", kind, params={"group": group})
+    risky = make_plan(steps=(step,), type=plan_type_for(kind), role="sales")
     decision = engine.check_execute(risky, "s1", make_approval(risky), REQUESTER)
     assert codes(decision) == {Code.GROUP_NOT_ALLOWED}
     assert decision.violations[0].step_id == "s1"
@@ -183,7 +186,8 @@ def test_targets_outside_the_test_domain_are_rejected(
     make_approval: ApprovalFactory,
     target: str,
 ) -> None:
-    foreign = make_plan(steps=(make_step("s1", StepKind.DISABLE_USER, target=target),))
+    step = make_step("s1", StepKind.DISABLE_USER, target=target)
+    foreign = make_plan(steps=(step,), type=RequestType.LEAVER)
     decision = engine.check_execute(foreign, "s1", make_approval(foreign), REQUESTER)
     assert codes(decision) == {Code.INVALID_UPN}
 
