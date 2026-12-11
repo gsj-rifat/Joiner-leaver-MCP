@@ -38,17 +38,17 @@ The run resumes from a persistent checkpoint, so a restart does not lose a pendi
 | `get_request(issue_key)` | read | Fetch one ticket, with cleaned and size-capped text. Built (returns the ticket, not a `Request`) |
 | `check_user(upn)` | read | Current state in Entra: exists, enabled, groups, licences |
 | `search_runbook(query, k)` | read | Hybrid search over runbooks, with file and section citations |
-| `plan_joiner(request)` | plan | Validated plan with steps, risk and reversibility. Stores the plan hash |
+| `plan_joiner(request)` | plan | Validated plan with steps. Stores the plan hash. Reversibility is shown, derived from each step kind |
 | `plan_leaver(request)` | plan | Same for offboarding |
 | `execute_step(plan_id, step_id)` | write | Runs one step only if the plan is approved and the hash matches. Idempotent. Honours dry-run |
-| `rollback_step(plan_id, step_id)` | write | Undo for reversible steps |
+| `rollback_step(plan_id, step_id)` | write | Undo for reversible steps, using `ROLLBACK_KIND`. A rollback only takes access away |
 | `get_audit(plan_id)` | read | Full event history |
 
 Tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`) are hints only. Enforcement lives in server code.
 
 ## Plan step (sketch)
 
-`{id, kind, target, params, reversible, risk: low|medium|high, depends_on, status}`.
+`{id, kind, target, params, depends_on, status}`. Reversibility is not a field: it follows from the kind (see Plan types and rollback below).
 Kinds: `create_user`, `set_usage_location`, `add_group`, `assign_license`, `create_subtask`, `disable_user`,
 `revoke_sessions`, `remove_group`, `remove_license`.
 
@@ -90,7 +90,7 @@ All checks are evaluated, so a denial lists every violation. Every decision, all
 flowchart TD
     In["Execute request<br/>plan, step id, approval, requester"] --> A["1. Approval state<br/>NOT_APPROVED<br/>APPROVER_NOT_ALLOWED<br/>SELF_APPROVAL"]
     A --> B["2. Plan integrity<br/>HASH_MISMATCH<br/>UNKNOWN_STEP"]
-    B --> C["3. Step safety<br/>INVALID_UPN<br/>GROUP_NOT_ALLOWED<br/>DEPENDENCY_NOT_DONE"]
+    B --> C["3. Step safety<br/>KIND_NOT_IN_PLAN_TYPE<br/>INVALID_UPN<br/>GROUP_NOT_ALLOWED<br/>DEPENDENCY_NOT_DONE"]
     C -->|all pass| OK["Allowed<br/>dry-run or live mode"]
     C -->|any check failed| NO["Denied<br/>returns all violations"]
     OK --> Audit["Audit event written<br/>every decision, with its reason"]
@@ -104,7 +104,7 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | Model | Fields |
 |---|---|
 | `Request` | `issue_key`, `type` (joiner, leaver), `person_name`, `upn`, `role`, `manager_upn`, `start_date`, `end_date`, `requester_id`, `raw_text` |
-| `Step` | `id`, `kind`, `target`, `params` (a read-only copy, so a step cannot change after it was hashed), `reversible`, `risk`, `depends_on`, `status` (pending, done, failed, rolled_back) |
+| `Step` | `id`, `kind`, `target`, `params` (a read-only copy, so a step cannot change after it was hashed), `depends_on`, `status` (pending, done, failed, rolled_back) |
 | `Plan` | `plan_id`, `issue_key`, `type`, `role`, `steps`, `created_at`. `role` is set by the server from the ticket or directory, never by the agent, and it is part of the hash. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
@@ -132,6 +132,7 @@ A step target is a UPN for every kind except `create_subtask`, where it is the p
 | `LOCATION_NOT_ALLOWED` | The usage location is not the company value from `policy.yaml` (exact match, so `de` fails) |
 | `TOPIC_NOT_ALLOWED` | The sub-task topic is not in `subtask_topics` from `policy.yaml` |
 | `INVALID_PARAMS` | The step has missing or extra params. Each kind takes exactly one key (see below), or none |
+| `KIND_NOT_IN_PLAN_TYPE` | The step kind does not belong to the plan's type, for example `disable_user` in a joiner plan |
 
 Adding a group or a licence is bound by the role. Removing one is bound only by the company allowlist and the known
 licences, because taking access away is the safe direction and a leaver may hold groups outside their role row.
@@ -141,11 +142,23 @@ Params per kind: `add_group` and `remove_group` take `group`, `assign_license` a
 params gets `INVALID_PARAMS` and nothing else for its values, because they cannot be judged. The table lives in
 `core/logic/step_kinds.py` and the Rust engine must follow it.
 
+### Plan types and rollback
+
+`KINDS_BY_TYPE` in `core/logic/step_kinds.py` lists the kinds each plan type may hold. A joiner plan holds
+`create_user`, `set_usage_location`, `add_group`, `assign_license` and `create_subtask`. A leaver plan holds
+`disable_user`, `revoke_sessions`, `remove_group`, `remove_license` and `create_subtask`. Any other step gets
+`KIND_NOT_IN_PLAN_TYPE`, and the Rust engine must follow the same table.
+
+Reversibility is not set by the planner. `ROLLBACK_KIND` maps the three kinds that give access to the kind that takes it
+away again: `create_user` to `disable_user`, `add_group` to `remove_group`, `assign_license` to `remove_license`. Every
+other kind is irreversible, so a rollback can never give access back, and an offboarding can never be undone into
+an enabled account. The planned rollback tool must undo only steps the executor recorded as applied.
+
 ### Plan hash
 
 SHA-256, as lowercase hex, of the canonical JSON of the plan content: sorted keys, separators `,` and `:` without
 spaces, UTF-8 without `\u` escapes. Included: `issue_key`, `type`, `role` (`null` when there is none) and the ordered `steps` with `depends_on`, `id`,
-`kind`, `params`, `reversible`, `risk`, `target`. Left out: `plan_id`, `created_at` and each step's `status`.
+`kind`, `params`, `target`. Left out: `plan_id`, `created_at` and each step's `status`.
 A literal plan with its exact canonical text and expected hash is pinned in `tests/core/logic/test_plan_hash.py`.
 The Rust engine must reproduce it byte for byte.
 
