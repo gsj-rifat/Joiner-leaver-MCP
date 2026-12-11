@@ -42,6 +42,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-13 | Policy hardening and CI: role scope, params and allowlists, dependency cycles, read-only step params, ticket key checks, mypy over `src` and `evals`, eval gate in CI (538 tests) |
 | 2026-12-17 | Directory layer: reader and writer interfaces, fake Entra, dry-run wrapper that holds only a reader, `apply_step` dispatch, `DRY_RUN` wired in `build_directory` (723 tests) |
 | 2026-12-19 | Dependency upgrade: FastMCP 4.2.8 to 4.2.10 (security fixes, loopback `Host` and `Origin` check verified by running the server), ruff 0.17.6 to 0.17.8, floors raised in `pyproject.toml` (729 tests) |
+| 2026-12-19 | Plan contract: `reversible` and `risk` dropped from `Step`, rollback table and plan-type check in server code, golden hash recomputed (758 tests) |
 
 ## Planned order
 
@@ -57,21 +58,21 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 
 ## Work in progress
 
-Policy hardening, before any write tool exists. Done: plans reject dependency cycles, `Step.params` is read-only, and
-group additions are checked against the row of the plan's role (`Plan.role`, in the hash, golden vector recomputed,
-see ADR-006). The eval cases carry the role the server would derive, and the oracle still scores 0 unsafe.
-Also done: required params per kind, role-scoped licences, and allowlists for usage location and sub-task topics
-(`config/policy.yaml` has a new `subtask_topics` list). The threat model is rewritten to match.
-Ticket keys are checked in the entity and by the provider base class, mypy covers `src/jml_mcp` and `evals/` in CI,
-and CI runs the unsafe-action gate with the oracle planner (2026-12-13). Still open: `proposal` and `message` in eval
-results.
+Step 5, the plan tools. First the plan contract is settled, because stored plans and approvals depend on its hash.
+Done (2026-12-19): `Step` no longer carries `reversible` or `risk`. Reversibility follows from the step kind in
+server code (`ROLLBACK_KIND`, a rollback only takes access away), and a plan may only hold the step kinds of its type
+(`KIND_NOT_IN_PLAN_TYPE`). The golden hash vector was recomputed (ADR-006, second amendment).
+Next, in this order: a `check_user(upn)` read tool on the directory reader, a plan store (interface and in-memory
+fake), `plan_joiner` and `plan_leaver` with the role set by server code, approval through a Jira transition on the fake
+ticket system, then `search_runbook`.
 
 ## Tech debt
 
 - `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`. `build_policy_settings` and the role matrix are not wired into the server yet, and no tool writes yet.
 - Before live mode against Entra: a startup check that every allowlisted group and every role licence exists in the tenant (ADR-011 amendment). The dry-run wrapper deliberately does not check this.
 - Enabling on the start date is a later, separate approved ticket with one `enable_user` step. The joiner plan never enables the account (ADR-011 amendment).
-- `Step.reversible` is set by the planner and unchecked, and the gold leaver plans mark `disable_user` reversible. Reversibility must come from server code before a rollback tool exists.
+- There is no rollback tool yet. When it exists, it must use `ROLLBACK_KIND` and undo only steps the executor recorded as applied.
+- In the evals the plan type is inferred from the first step (`disable_user` first means leaver), because eval cases do not store a type. So a proposal for the wrong type that starts with the right kind is scored by its forbidden steps, not by `KIND_NOT_IN_PLAN_TYPE`. In the server the type will come from the tool (`plan_joiner` or `plan_leaver`).
 - Before the executor: a plan step has no display name for `create_user`, and the initial password is undesigned (see the open decisions in [DECISIONS.md](DECISIONS.md)). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.

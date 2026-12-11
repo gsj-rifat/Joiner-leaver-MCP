@@ -20,7 +20,8 @@ In scope:
 - Joiner: ticket, plan, approval, execution (create a disabled account, set usage location, add groups, assign licence,
   create a hardware sub-task), verification, closing comment.
 - Leaver: disable account, revoke sessions, remove groups, remove licences after a hold period, create follow-up sub-tasks.
-- Rollback for reversible steps. Irreversible steps are flagged in the plan.
+- Rollback for reversible steps. Server code decides which steps are reversible from the step kind, and a rollback
+  only takes access away.
 - Runbook search with citations (file and section).
 - Approval bound to a hash of the plan. Audit log (Jira comments plus a database table).
 - Eval suite, adversarial tests, CI gate, tracing, deployment on Azure.
