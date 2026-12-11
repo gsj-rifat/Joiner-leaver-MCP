@@ -27,6 +27,7 @@ def test_violation_codes_match_the_design() -> None:
         "LOCATION_NOT_ALLOWED",
         "TOPIC_NOT_ALLOWED",
         "INVALID_PARAMS",
+        "KIND_NOT_IN_PLAN_TYPE",
     }
 
 

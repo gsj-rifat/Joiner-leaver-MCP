@@ -4,8 +4,9 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from jml_mcp.core.entities.approval import ApprovalRecord
-from jml_mcp.core.entities.plan import Plan, Step
+from jml_mcp.core.entities.plan import Plan, Step, StepKind
 from jml_mcp.core.entities.policy import PolicySettings
+from jml_mcp.core.entities.request import RequestType
 from jml_mcp.core.interfaces.policy import PolicyEngine
 
 USER = "max.muster@test.example.com"
@@ -19,3 +20,18 @@ StepFactory = Callable[..., Step]
 PlanFactory = Callable[..., Plan]
 ApprovalFactory = Callable[..., ApprovalRecord]
 EngineFactory = Callable[[PolicySettings], PolicyEngine]
+
+# Written out here, not imported from step_kinds, so a wrong table in the code cannot hide.
+LEAVER_ONLY_KINDS = frozenset(
+    {
+        StepKind.DISABLE_USER,
+        StepKind.REVOKE_SESSIONS,
+        StepKind.REMOVE_GROUP,
+        StepKind.REMOVE_LICENSE,
+    }
+)
+
+
+def plan_type_for(kind: StepKind) -> RequestType:
+    """The plan type a single step of this kind belongs in."""
+    return RequestType.LEAVER if kind in LEAVER_ONLY_KINDS else RequestType.JOINER
