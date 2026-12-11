@@ -76,3 +76,11 @@ async def test_the_wired_app_serves_the_demo_tickets() -> None:
         result = await client.call_tool("get_request", {"issue_key": "HR-101"})
     assert result.structured_content is not None
     assert result.structured_content["reporter_id"] == "acc-keller"
+
+
+async def test_the_wired_app_reads_the_demo_directory() -> None:
+    app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
+    async with Client(app) as client:
+        result = await client.call_tool("check_user", {"upn": "tim.bauer@test.example.com"})
+    assert result.structured_content is not None
+    assert result.structured_content["account"]["groups"] == ["GRP-Contractors"]
