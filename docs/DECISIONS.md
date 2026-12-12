@@ -101,10 +101,17 @@ See [HOME.md](HOME.md) for the overview.
   1. **No catalog in the dry-run wrapper.** A name reaches the writer only after the policy engine accepted the plan: additions are bound to the role row, removals and licences to the company allowlists. On the fake, `build_directory` builds the tenant catalog from the same files (the group allowlist, the never-assignable groups and each role's licence), so a dry-run preview cannot disagree with a live fake call about a missing group or licence. They can disagree only when the allowlists drift from a real tenant. That is closed by a startup check before `DRY_RUN=false` against Entra: every allowlisted group and every role licence must exist in the tenant, or live mode refuses to start. A reader method that lists the catalog waits until that check is not enough. Passing the allowlists into the wrapper would blur two failures that must stay apart: policy rejects a forbidden group that exists (such as `GRP-IT-Admins`), the directory reports a missing one.
   2. **The joiner plan never enables the account.** The runbook asks for the account at least five working days ahead and keeps it disabled until the morning of the start date. The joiner plan runs when the ticket is approved, so an `enable_user` step there would enable the person days early. The joiner plan stops at a disabled account, usage location, groups, licence and the hardware sub-task, as the scope and the gold plans do. Rolling back `create_user` is `disable_user`, which answers `ALREADY_DONE` on a new account. When the start morning is automated, it becomes a second approved ticket whose only directory step is `enable_user`: no params, a repeat answers `ALREADY_DONE`, its rollback is `disable_user`. A leaver's `disable_user` stays irreversible, so rolling back an offboarding can never turn the account back on.
 
+## ADR-012: Plan store that never replaces a plan
+
+- **Decision:** Plans are kept behind a `PlanStore` interface with `save` and `get`. The base class computes the hash on save and checks id and hash on load. A plan id can be saved once. A new plan may only hold pending steps. An in-memory version comes first.
+- **Context:** An approval is bound to a plan hash, so the executor needs the exact plan that was shown to the approver. The step status is outside the hash (ADR-006), so nothing downstream would notice a new plan that claims a step already ran.
+- **Alternatives:** Let a save replace a plan (an approved plan could be swapped, and only the hash check would be left to notice); accept a second save with identical content (it would hide a bug that reuses ids, and could silently drop a status change, which the hash does not show); start with SQLite (the database is still an open decision, and the contract tests let it be added without changing callers).
+- **Consequences:** A changed plan is a new plan with a new id and needs a new approval. The step status during execution needs its own method, added with the executor. The hash in the store is no proof on its own: whoever can write to the store could change a plan and its hash together, so the executor must compare with the hash read from Jira.
+
 ## Open decisions
 
 - Where `create_user` gets its display name (a new `display_name` param changes the plan hash and the gold plans), and how the initial password reaches the new employee.
-- Hosted database for audit and checkpoints (start with SQLite locally).
+- Hosted database for plans, audit and checkpoints (start with SQLite locally).
 - Jira plan and project type. Verify plan limits before relying on automation features.
 - Entra: confirm that the tenant allows user creation, disabling, direct licence assignment and session revocation through Graph.
 

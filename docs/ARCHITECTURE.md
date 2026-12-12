@@ -1,8 +1,8 @@
 # Architecture
 
 Status: the core entities, plan hash and Python policy engine are implemented and tested. The LLM layer, the eval
-runner, a ticket interface with an in-memory fake, one read tool and the FastMCP server skeleton exist. The Jira
-adapter, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
+runner, the ticket, directory and plan store interfaces with in-memory versions, two read tools and the FastMCP server
+exist. The Jira and Graph adapters, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
 
 ## Layers
 
@@ -11,7 +11,7 @@ Dependencies point inward: `adapters`, `tools` and `agent` depend on `core`. `co
 ```
 src/jml_mcp/
   core/
-    interfaces/     Abstract base classes (ticket provider, directory provider, LLM client, audit store, retriever, policy engine)
+    interfaces/     Abstract base classes (ticket provider, directory provider, plan store, LLM client, audit store, retriever, policy engine)
     entities/       Pydantic models (Request, Plan, Step, AuditEvent)
     logic/          Pure functions: policy checks, plan hash, plan validation, allowlists
   adapters/         All I/O: jira/, graph/ (real, dry-run, mock), llm/, store/
@@ -106,6 +106,7 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | `Request` | `issue_key`, `type` (joiner, leaver), `person_name`, `upn`, `role`, `manager_upn`, `start_date`, `end_date`, `requester_id`, `raw_text` |
 | `Step` | `id`, `kind`, `target`, `params` (a read-only copy, so a step cannot change after it was hashed), `depends_on`, `status` (pending, done, failed, rolled_back) |
 | `Plan` | `plan_id`, `issue_key`, `type`, `role`, `steps`, `created_at`. `role` is set by the server from the ticket or directory, never by the agent, and it is part of the hash. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
+| `StoredPlan` | `plan`, `plan_hash`. The hash is computed by the store when the plan is saved, never supplied by a caller |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
 | `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `dry_run` (default true), `approved_status` (default "Approved") |
@@ -282,6 +283,22 @@ Tests: `tests/contract/test_directory_contract.py` (any provider that really wri
 `infrastructure/container.py` picks the provider (`build_ticket_provider`) and builds the app (`build_app`).
 `python -m jml_mcp` serves it over Streamable HTTP on `MCP_HOST` and `MCP_PORT` (default `127.0.0.1:8000`, path `/mcp`).
 There is no inbound authentication yet, so the default binds to the local machine only.
+
+## Plan store
+
+`core/interfaces/plans.py` defines `PlanStore`: `save(plan)` and `get(plan_id)`, both returning a `StoredPlan`. As with
+the ticket provider, the public methods are concrete and an implementation only provides `_insert` and `_load`:
+
+- `save` computes the hash itself. It refuses a plan with a step that is not `pending` (`PlanNotNew`), because the hash
+  leaves the status out and a false `done` would unlock the steps that depend on it.
+- A stored plan is never replaced. A second save with the same id raises `PlanExists`, even with the same content.
+- `get` raises `PlanNotFound` for an unknown id, and `PlanCorrupted` when the record does not fit its id or its hash.
+
+Errors never carry the id or plan content. The store checks no policy: the plan tools must run the policy engine first.
+`adapters/store/in_memory.py` is the only version, and a restart loses its plans. It is not wired into the container yet,
+because no tool uses it. Recording the status of a step while a plan runs is not part of the interface yet. The
+executor needs it. Tests: `tests/contract/test_plan_store_contract.py` (every store) and
+`tests/core/test_plan_store.py` (the checks on load).
 
 ## Related
 

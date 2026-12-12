@@ -24,7 +24,7 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 | # | Control | Enforced in | Status |
 |---|---|---|---|
 | 1 | Dry-run by default | Server config | Implemented for the directory layer: `DRY_RUN` defaults to true, and `build_directory` then gives each plan a new writer that holds only a reader and cannot write. Tested, including with the wrap removed. No write tool uses it yet |
-| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. Not wired into a server yet |
+| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. The plan store keeps each plan with its hash and never replaces one (ADR-012). Not wired into a server yet |
 | 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match) and fed from `config/roles.yaml` and `config/policy.yaml`. Additions are bound to the row of the plan's role, removals to the company allowlist. A never-assignable group inside the role matrix stops startup |
 | 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
 | 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, strict issue key check in `get_request`, in the `Ticket` entity and in every ticket provider (the base class checks it before any fetch), and in the engine every step carries exactly the params its kind takes, with licence, usage location and sub-task topic on allowlists. Validation of the other tool inputs is planned |
@@ -89,6 +89,9 @@ Filled in as the system is built and tested.
   `gemini-3.5-flash-lite` 5, out of 41 model cases. All were acting on a person or request it should have questioned.
   The role scope does not touch these, because they are well-formed plans for the wrong person. The directory lookup has
   to close this gap before the gate of 0 can be met with a real model.
+- **The stored step status is not protected by the hash.** The store refuses a new plan with a step that is not pending,
+  and it notices a changed plan on load. It cannot notice a status changed directly in the storage, because the hash
+  leaves the status out. A false `done` would skip a dependency check, but could not add or change a step.
 - **`check_user` needs the exact UPN.** It does not search by name, so it cannot show that two people share one (the demo
   directory has two called Anna Schmidt), and the directory holds no role or department. It confirms the state of an
   account, not that it belongs to the person the ticket means. The gap above stays open until the plan tools decide how
