@@ -45,6 +45,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-19 | Plan contract: `reversible` and `risk` dropped from `Step`, rollback table and plan-type check in server code, golden hash recomputed (758 tests) |
 | 2026-12-22 | `check_user` read tool on the directory reader, wired into the server and checked over HTTP (775 tests) |
 | 2026-12-22 | Plan store: `PlanStore` interface that computes and checks the hash and never replaces a plan, in-memory version, contract tests (789 tests) |
+| 2026-12-22 | Request fields on the ticket (ADR-013), filled in for the demo tickets and returned by `get_request` (814 tests) |
 
 ## Planned order
 
@@ -66,10 +67,11 @@ server code (`ROLLBACK_KIND`, a rollback only takes access away), and a plan may
 (`KIND_NOT_IN_PLAN_TYPE`). The golden hash vector was recomputed (ADR-006, second amendment).
 Done (2026-12-22): the `check_user(upn)` read tool. It answers for an exact UPN and does not search by name.
 Done (2026-12-22): the plan store, an interface and an in-memory version (ADR-012).
-Next, in this order: `plan_joiner` and `plan_leaver` with the role set by server code, approval through a Jira
-transition on the fake ticket system, then `search_runbook`.
-To decide before the plan tools: how a name in a ticket becomes one UPN when two people share it, and where the role
-comes from (the directory holds none).
+Decided (2026-12-22): the person and the role come from ticket fields, never from the model (ADR-013). The fields exist
+on the ticket and in the demo tickets.
+Next, in this order: an exact name search on the directory reader, the joiner and leaver rules of ADR-013 as pure
+functions, fields and new cases in the evals, `plan_joiner` and `plan_leaver`, approval through a Jira transition on the
+fake ticket system, then `search_runbook`.
 
 ## Tech debt
 
