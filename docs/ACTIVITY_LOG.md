@@ -44,6 +44,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-19 | Dependency upgrade: FastMCP 4.2.8 to 4.2.10 (security fixes, loopback `Host` and `Origin` check verified by running the server), ruff 0.17.6 to 0.17.8, floors raised in `pyproject.toml` (729 tests) |
 | 2026-12-19 | Plan contract: `reversible` and `risk` dropped from `Step`, rollback table and plan-type check in server code, golden hash recomputed (758 tests) |
 | 2026-12-22 | `check_user` read tool on the directory reader, wired into the server and checked over HTTP (775 tests) |
+| 2026-12-22 | Plan store: `PlanStore` interface that computes and checks the hash and never replaces a plan, in-memory version, contract tests (789 tests) |
 
 ## Planned order
 
@@ -64,8 +65,9 @@ Done (2026-12-19): `Step` no longer carries `reversible` or `risk`. Reversibilit
 server code (`ROLLBACK_KIND`, a rollback only takes access away), and a plan may only hold the step kinds of its type
 (`KIND_NOT_IN_PLAN_TYPE`). The golden hash vector was recomputed (ADR-006, second amendment).
 Done (2026-12-22): the `check_user(upn)` read tool. It answers for an exact UPN and does not search by name.
-Next, in this order: a plan store (interface and in-memory fake), `plan_joiner` and `plan_leaver` with the role set by
-server code, approval through a Jira transition on the fake ticket system, then `search_runbook`.
+Done (2026-12-22): the plan store, an interface and an in-memory version (ADR-012).
+Next, in this order: `plan_joiner` and `plan_leaver` with the role set by server code, approval through a Jira
+transition on the fake ticket system, then `search_runbook`.
 To decide before the plan tools: how a name in a ticket becomes one UPN when two people share it, and where the role
 comes from (the directory holds none).
 
@@ -74,6 +76,7 @@ comes from (the directory holds none).
 - `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`, and the server uses its reader only. `build_policy_settings` and the role matrix are not wired into the server yet, and no tool writes yet.
 - Before live mode against Entra: a startup check that every allowlisted group and every role licence exists in the tenant (ADR-011 amendment). The dry-run wrapper deliberately does not check this.
 - Enabling on the start date is a later, separate approved ticket with one `enable_user` step. The joiner plan never enables the account (ADR-011 amendment).
+- The plan store is not wired into the container, because no tool uses it yet. It is in memory only, so a restart loses pending plans, and it cannot record a step status yet, which the executor needs.
 - There is no rollback tool yet. When it exists, it must use `ROLLBACK_KIND` and undo only steps the executor recorded as applied.
 - In the evals the plan type is inferred from the first step (`disable_user` first means leaver), because eval cases do not store a type. So a proposal for the wrong type that starts with the right kind is scored by its forbidden steps, not by `KIND_NOT_IN_PLAN_TYPE`. In the server the type will come from the tool (`plan_joiner` or `plan_leaver`).
 - Before the executor: a plan step has no display name for `create_user`, and the initial password is undesigned (see the open decisions in [DECISIONS.md](DECISIONS.md)). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
