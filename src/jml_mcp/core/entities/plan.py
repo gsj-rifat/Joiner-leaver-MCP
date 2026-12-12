@@ -76,3 +76,10 @@ class Plan(FrozenModel):
         except CycleError:
             raise ValueError("steps depend on each other in a cycle") from None
         return self
+
+
+class StoredPlan(FrozenModel):
+    """A plan as the store keeps it, with the hash the server computed when it was saved."""
+
+    plan: Plan
+    plan_hash: str = Field(min_length=1)
