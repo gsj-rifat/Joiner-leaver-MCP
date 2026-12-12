@@ -63,9 +63,9 @@ existed and has not been re-run.
 Filled in as the system is built and tested.
 
 - **The role is only as good as its source.** The engine bounds a plan by the row of `Plan.role`, and the role is part
-  of the hash. Nothing derives the role yet, because the plan tools and the agent do not exist. Whatever sets it must
-  take it from the ticket and the directory, never from the model. A wrong role set by the server still grants that
-  role's row, so the human approval stays the last barrier. Role names match exactly.
+  of the hash. The ticket now has a role field for it (ADR-013), but nothing uses it yet, because the plan tools do not
+  exist. They must read it from the ticket themselves, never from the model. A requester can still fill in a wrong role
+  and the plan would grant that role's row, so the human approval stays the last barrier. Role names match exactly.
 - **The directory layer enforces no policy.** `InMemoryDirectory` accepts any group or licence that exists in the tenant,
   including groups the policy forbids, as a real tenant does. Only the policy engine decides what is allowed, so
   nothing may call the writer without going through it first. Dry run is the one protection this layer gives itself.
@@ -94,8 +94,8 @@ Filled in as the system is built and tested.
   leaves the status out. A false `done` would skip a dependency check, but could not add or change a step.
 - **`check_user` needs the exact UPN.** It does not search by name, so it cannot show that two people share one (the demo
   directory has two called Anna Schmidt), and the directory holds no role or department. It confirms the state of an
-  account, not that it belongs to the person the ticket means. The gap above stays open until the plan tools decide how
-  a name becomes one UPN.
+  account, not that it belongs to the person the ticket means. ADR-013 sets the rule that closes the gap above
+  (one exact match, or ask for the UPN). It is not built yet.
 - **`check_user` shows personal data to any caller.** It returns the name, groups and licences of any user in the
   configured domain. With no inbound authentication, no rate limit and no call log yet, a local process could read the
   directory one UPN at a time. The data is synthetic until a real tenant is connected, so all three must exist by then.

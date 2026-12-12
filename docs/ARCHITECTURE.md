@@ -35,11 +35,11 @@ The run resumes from a persistent checkpoint, so a restart does not lose a pendi
 
 | Tool | Kind | Purpose |
 |---|---|---|
-| `get_request(issue_key)` | read | Fetch one ticket, with cleaned and size-capped text. Built (returns the ticket, not a `Request`) |
+| `get_request(issue_key)` | read | Fetch one ticket: its request fields, and its text cleaned and size-capped. Built |
 | `check_user(upn)` | read | Current state in the directory: exists, enabled, usage location, groups, licences. Built, on the fake |
 | `search_runbook(query, k)` | read | Hybrid search over runbooks, with file and section citations |
-| `plan_joiner(request)` | plan | Validated plan with steps. Stores the plan hash. Reversibility is shown, derived from each step kind |
-| `plan_leaver(request)` | plan | Same for offboarding |
+| `plan_joiner(issue_key)` | plan | Validated plan with steps. Stores the plan hash. Reversibility is shown, derived from each step kind |
+| `plan_leaver(issue_key)` | plan | Same for offboarding |
 | `execute_step(plan_id, step_id)` | write | Runs one step only if the plan is approved and the hash matches. Idempotent. Honours dry-run |
 | `rollback_step(plan_id, step_id)` | write | Undo for reversible steps, using `ROLLBACK_KIND`. A rollback only takes access away |
 | `get_audit(plan_id)` | read | Full event history |
@@ -106,6 +106,8 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | `Request` | `issue_key`, `type` (joiner, leaver), `person_name`, `upn`, `role`, `manager_upn`, `start_date`, `end_date`, `requester_id`, `raw_text` |
 | `Step` | `id`, `kind`, `target`, `params` (a read-only copy, so a step cannot change after it was hashed), `depends_on`, `status` (pending, done, failed, rolled_back) |
 | `Plan` | `plan_id`, `issue_key`, `type`, `role`, `steps`, `created_at`. `role` is set by the server from the ticket or directory, never by the agent, and it is part of the hash. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
+| `Ticket` | `issue_key`, `summary`, `description`, `status`, `reporter_id`, `created`, `fields` |
+| `TicketFields` | `request_type`, `person_name`, `role`, `start_date`, `end_date`, `upn`. What the requester filled in, all optional. Blank text is `None`, other text is kept exactly as typed. Untrusted: the plan rules check it (ADR-013) |
 | `StoredPlan` | `plan`, `plan_hash`. The hash is computed by the store when the plan is saved, never supplied by a caller |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
@@ -240,8 +242,9 @@ Jira adapter will implement the same interface and is not built.
 `tools/read.py` holds `get_request`. It checks the key with `is_valid_issue_key` (strict, ASCII, no stripping), asks the
 provider, and runs the text through `clean_ticket_text` (drops control, format, unassigned and invisible filler
 characters, cuts the summary to 200 and the description to 8000 characters). Failures become short `ToolError`
-messages. The tool returns the ticket as it is. Turning free text into a `Request` is the planner's job, because the
-fields are not structured in the ticket.
+messages. The text fields in `fields` are cleaned the same way, put on one line and cut to 200 characters. That is for
+reading only: the plan rules will use the ticket from the provider, with the values as typed, and never a value the
+agent passes back (ADR-013).
 
 `tools/read.py` also holds `check_user`. It returns a `UserCheck`: `account` (a `DirectoryAccount` or `null`) and `exists`,
 which is derived from it. A user who does not exist is an answer, not an error, because a joiner is expected to be
