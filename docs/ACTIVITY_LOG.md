@@ -4,7 +4,7 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-The server skeleton with the `get_request` read tool runs on an in-memory fake ticket system (ADR-010). The directory interface, a fake Entra and a dry-run layer that cannot write exist (ADR-011). Next: the plan tools, then approval via a Jira transition and the executor. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
+The server runs with two read tools, `get_request` on an in-memory fake ticket system (ADR-010) and `check_user` on the fake directory. The directory interface, a fake Entra and a dry-run layer that cannot write exist (ADR-011). Next: the plan tools, then approval via a Jira transition and the executor. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
 The naive baseline is measured on the dev split for two models. The held-out split is scored once, at the end.
 
 ## Naive baseline, dev split (2026-12-11)
@@ -43,6 +43,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-17 | Directory layer: reader and writer interfaces, fake Entra, dry-run wrapper that holds only a reader, `apply_step` dispatch, `DRY_RUN` wired in `build_directory` (723 tests) |
 | 2026-12-19 | Dependency upgrade: FastMCP 4.2.8 to 4.2.10 (security fixes, loopback `Host` and `Origin` check verified by running the server), ruff 0.17.6 to 0.17.8, floors raised in `pyproject.toml` (729 tests) |
 | 2026-12-19 | Plan contract: `reversible` and `risk` dropped from `Step`, rollback table and plan-type check in server code, golden hash recomputed (758 tests) |
+| 2026-12-22 | `check_user` read tool on the directory reader, wired into the server and checked over HTTP (775 tests) |
 
 ## Planned order
 
@@ -62,13 +63,15 @@ Step 5, the plan tools. First the plan contract is settled, because stored plans
 Done (2026-12-19): `Step` no longer carries `reversible` or `risk`. Reversibility follows from the step kind in
 server code (`ROLLBACK_KIND`, a rollback only takes access away), and a plan may only hold the step kinds of its type
 (`KIND_NOT_IN_PLAN_TYPE`). The golden hash vector was recomputed (ADR-006, second amendment).
-Next, in this order: a `check_user(upn)` read tool on the directory reader, a plan store (interface and in-memory
-fake), `plan_joiner` and `plan_leaver` with the role set by server code, approval through a Jira transition on the fake
-ticket system, then `search_runbook`.
+Done (2026-12-22): the `check_user(upn)` read tool. It answers for an exact UPN and does not search by name.
+Next, in this order: a plan store (interface and in-memory fake), `plan_joiner` and `plan_leaver` with the role set by
+server code, approval through a Jira transition on the fake ticket system, then `search_runbook`.
+To decide before the plan tools: how a name in a ticket becomes one UPN when two people share it, and where the role
+comes from (the directory holds none).
 
 ## Tech debt
 
-- `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`. `build_policy_settings` and the role matrix are not wired into the server yet, and no tool writes yet.
+- `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`, and the server uses its reader only. `build_policy_settings` and the role matrix are not wired into the server yet, and no tool writes yet.
 - Before live mode against Entra: a startup check that every allowlisted group and every role licence exists in the tenant (ADR-011 amendment). The dry-run wrapper deliberately does not check this.
 - Enabling on the start date is a later, separate approved ticket with one `enable_user` step. The joiner plan never enables the account (ADR-011 amendment).
 - There is no rollback tool yet. When it exists, it must use `ROLLBACK_KIND` and undo only steps the executor recorded as applied.
