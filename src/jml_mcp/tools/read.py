@@ -19,6 +19,12 @@ from jml_mcp.core.logic.ticket_text import clean_ticket_text
 SUMMARY_LIMIT = 200
 DESCRIPTION_LIMIT = 8000
 DISPLAY_NAME_LIMIT = 200
+FIELD_LIMIT = 200
+_TEXT_FIELDS = ("person_name", "role", "upn")
+
+
+def _one_line(text: str, limit: int) -> str:
+    return " ".join(clean_ticket_text(text, limit).split())
 
 
 async def get_request(provider: TicketProvider, issue_key: str) -> Ticket:
@@ -35,6 +41,12 @@ async def get_request(provider: TicketProvider, issue_key: str) -> Ticket:
         update={
             "summary": clean_ticket_text(ticket.summary, SUMMARY_LIMIT),
             "description": clean_ticket_text(ticket.description, DESCRIPTION_LIMIT),
+            "fields": ticket.fields.model_copy(
+                update={
+                    name: _one_line(getattr(ticket.fields, name) or "", FIELD_LIMIT) or None
+                    for name in _TEXT_FIELDS
+                }
+            ),
         }
     )
 
@@ -56,5 +68,5 @@ async def check_user(reader: DirectoryReader, upn: str) -> UserCheck:
         raise ToolError("the directory could not be reached") from None
     if account is None:
         return UserCheck(account=None)
-    name = " ".join(clean_ticket_text(account.display_name, DISPLAY_NAME_LIMIT).split())
+    name = _one_line(account.display_name, DISPLAY_NAME_LIMIT)
     return UserCheck(account=account.model_copy(update={"display_name": name}))

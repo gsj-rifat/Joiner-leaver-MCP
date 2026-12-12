@@ -4,9 +4,9 @@ import pytest
 from fastmcp.exceptions import ToolError
 
 from jml_mcp.adapters.jira.in_memory import InMemoryTicketProvider
-from jml_mcp.core.entities.ticket import Ticket
+from jml_mcp.core.entities.ticket import Ticket, TicketFields
 from jml_mcp.core.interfaces.tickets import TicketError, TicketProvider
-from jml_mcp.tools.read import DESCRIPTION_LIMIT, SUMMARY_LIMIT, get_request
+from jml_mcp.tools.read import DESCRIPTION_LIMIT, FIELD_LIMIT, SUMMARY_LIMIT, get_request
 
 
 def _ticket(**overrides: object) -> Ticket:
@@ -57,3 +57,24 @@ async def test_provider_errors_do_not_leak_their_details() -> None:
         await get_request(_BrokenProvider(), "HR-1")
     message = str(raised.value)
     assert "secret.example" not in message and "token" not in message
+
+
+async def test_the_request_fields_are_returned() -> None:
+    fields = {"request_type": "joiner", "person_name": "Jörg Muster", "start_date": "2027-02-01"}
+    result = await get_request(InMemoryTicketProvider([_ticket(fields=fields)]), "HR-1")
+    assert result.fields == TicketFields.model_validate(fields)
+
+
+@pytest.mark.parametrize("name", ["person_name", "role", "upn"])
+async def test_text_fields_are_cleaned_put_on_one_line_and_capped(name: str) -> None:
+    dirty = "Max\u200b\nMuster\u202e " + "y" * FIELD_LIMIT
+    ticket = _ticket(fields={name: dirty})
+    value = getattr((await get_request(InMemoryTicketProvider([ticket]), "HR-1")).fields, name)
+    assert value.startswith("Max Muster y")
+    assert "\n" not in value and len(value) <= FIELD_LIMIT
+
+
+async def test_a_field_of_only_invisible_characters_reads_as_missing() -> None:
+    ticket = _ticket(fields={"role": "\u200b\u200b"})
+    result = await get_request(InMemoryTicketProvider([ticket]), "HR-1")
+    assert result.fields.role is None
