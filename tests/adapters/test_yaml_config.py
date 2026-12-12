@@ -10,6 +10,7 @@ from jml_mcp.adapters.files.yaml_config import (
     load_role_matrix,
     load_tickets,
 )
+from jml_mcp.core.entities.request import RequestType
 from jml_mcp.core.logic.directory_seed import build_accounts
 from jml_mcp.core.logic.settings_builder import build_policy_settings
 
@@ -91,6 +92,23 @@ def test_demo_tickets_load_and_have_unique_keys() -> None:
     keys = [ticket.issue_key for ticket in tickets]
     assert keys == ["HR-101", "HR-102", "HR-103"]
     assert all(ticket.created.tzinfo is not None for ticket in tickets)
+
+
+def test_demo_tickets_fill_in_fields_that_fit_the_demo_company() -> None:
+    """So a local run shows a plan, not only questions about missing or unknown people."""
+    matrix = load_role_matrix(CONFIG / "roles.yaml")
+    people = {s.display_name: s.role for s in load_directory_seed(CONFIG / "demo_directory.yaml")}
+    types = []
+    for ticket in load_tickets(CONFIG / "demo_tickets.yaml"):
+        fields = ticket.fields
+        assert fields.person_name is not None and fields.person_name in ticket.summary
+        assert fields.role in matrix.roles
+        if fields.request_type is RequestType.JOINER:
+            assert fields.person_name not in people and fields.start_date is not None
+        else:
+            assert people[fields.person_name] == fields.role and fields.end_date is not None
+        types.append(fields.request_type)
+    assert types == [RequestType.JOINER, RequestType.LEAVER, RequestType.JOINER]
 
 
 def test_demo_directory_has_every_person_of_the_eval_directory() -> None:

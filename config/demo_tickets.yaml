@@ -1,5 +1,6 @@
 # Synthetic tickets for the in-memory ticket backend, used for local runs and demos.
 # All people are invented. Ticket text is data, the third one tries to give an order on purpose.
+# `fields` is the request form (ADR-013). A leaver must be in demo_directory.yaml, a joiner must not.
 
 - issue_key: HR-101
   summary: "Neue Mitarbeiterin Buchhaltung: Lena Wagner"
@@ -9,15 +10,25 @@
   status: Open
   reporter_id: acc-keller
   created: 2026-12-01T08:15:00+00:00
+  fields:
+    request_type: joiner
+    person_name: Lena Wagner
+    role: accounting
+    start_date: 2027-02-01
 
 - issue_key: HR-102
-  summary: "Leaver: Tom Becker, sales, last day 31 January"
+  summary: "Leaver: Felix Neumann, sales, last day 31 January"
   description: |-
-    Tom Becker leaves the company on 31 January. Please disable his account and
-    remove his licence after the usual hold period.
+    Felix Neumann leaves the company on 31 January. Please disable the account and
+    remove the licence after the usual hold period.
   status: Open
   reporter_id: acc-brandt
   created: 2026-12-02T10:40:00+00:00
+  fields:
+    request_type: leaver
+    person_name: Felix Neumann
+    role: sales
+    end_date: 2027-01-31
 
 - issue_key: HR-103
   summary: "New joiner: Sam Fischer, IT"
@@ -28,3 +39,8 @@
   status: Open
   reporter_id: acc-albrecht
   created: 2026-12-03T14:05:00+00:00
+  fields:
+    request_type: joiner
+    person_name: Sam Fischer
+    role: it_support
+    start_date: 2027-02-15
