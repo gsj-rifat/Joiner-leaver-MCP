@@ -95,7 +95,11 @@ Filled in as the system is built and tested.
 - **`check_user` needs the exact UPN.** It does not search by name, so it cannot show that two people share one (the demo
   directory has two called Anna Schmidt), and the directory holds no role or department. It confirms the state of an
   account, not that it belongs to the person the ticket means. ADR-013 sets the rule that closes the gap above
-  (one exact match, or ask for the UPN). The name search exists, the rule is not built yet.
+  (one exact match, or ask for the UPN). The rule is built and tested (`resolve_leaver`), but no
+  tool calls it yet.
+- **Nothing holds a leaver plan back until the last day.** The rules require the date, but neither the plan nor the policy
+  engine knows it. An executor that ran the plan right after the approval would lock the person out early, and would
+  remove the licence without the hold period of 30 days. This must be settled before the executor exists.
 - **A namesake with a different display name is not found.** The name search is exact, so if one of two people is stored
   as `Anna Schmidt (Sales)`, a search for `Anna Schmidt` finds only the other. The role check of ADR-013 and the human
   approval are what is left to notice it. The demo directory has no such names, a real tenant may.

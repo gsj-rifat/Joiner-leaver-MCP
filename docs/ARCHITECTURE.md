@@ -264,7 +264,7 @@ holds no logic, and it is given no writer.
 UPN. Case, extra spaces and the German spellings (`ä` or `ae`, `ß` or `ss`) do not matter, see `name_key` in
 `core/logic/person_name.py`. The base class drops near matches, so an adapter may search loosely, but it must return
 everyone or raise: a cut-off result could make one of two namesakes look like the only one. It is not an MCP tool.
-The leaver rule of ADR-013 will use it.
+The leaver rule of ADR-013 uses its result.
 `DirectoryWriter` has one method per step kind: `create_user`, `set_usage_location`, `add_group`, `remove_group`,
 `assign_license`, `remove_license`, `disable_user`, `revoke_sessions`. There is no delete. Each returns a `ChangeResult`
 whose outcome is `applied`, `already_done` (it was in place, so a retry is safe) or `simulated` (dry run).
@@ -292,6 +292,23 @@ writes, the fake for now),
 `infrastructure/container.py` picks the provider (`build_ticket_provider`) and builds the app (`build_app`).
 `python -m jml_mcp` serves it over Streamable HTTP on `MCP_HOST` and `MCP_PORT` (default `127.0.0.1:8000`, path `/mcp`).
 There is no inbound authentication yet, so the default binds to the local machine only.
+
+## Who a plan is for
+
+Two pure functions turn the request fields into one certain person, or into every question the requester has to answer
+first (ADR-013). They do no I/O: the plan tools will do the lookup and pass the result in.
+
+| Function | Lookup it needs | Asks when |
+|---|---|---|
+| `resolve_joiner` (`core/logic/joiner_rules.py`) | `get_account(account_upn(name))` | The type, name, role or start date is missing. The name has no last name or a letter the runbook rule does not cover. The role is not a key of the matrix. The account exists, enabled or not. A role that requires an end date has none. The end is before the start |
+| `resolve_leaver` (`core/logic/leaver_rules.py`) | `find_by_name(name)` | The type, name or last day is missing. Nobody or more than one person has the name. The UPN does not belong to the name. A stated role is unknown, or the account does not hold all of its groups |
+
+A UPN in the ticket only chooses among the people with the name. A role never chooses between namesakes. A stated role
+is optional for a leaver. All questions come back at once, as a `Question` with a stable `code` and an English sentence
+(`core/logic/questions.py`) that names no account, because everyone who sees the ticket reads it.
+`leaver_removals` splits what the account holds into what policy lets a plan remove and what it keeps back
+(`blocked_groups`, `blocked_licenses`), so the plan can show the approver what a person has to handle.
+`account_upn` in `core/logic/person_name.py` is the account name rule. The evals use the same function.
 
 ## Plan store
 
