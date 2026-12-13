@@ -95,7 +95,10 @@ Filled in as the system is built and tested.
 - **`check_user` needs the exact UPN.** It does not search by name, so it cannot show that two people share one (the demo
   directory has two called Anna Schmidt), and the directory holds no role or department. It confirms the state of an
   account, not that it belongs to the person the ticket means. ADR-013 sets the rule that closes the gap above
-  (one exact match, or ask for the UPN). It is not built yet.
+  (one exact match, or ask for the UPN). The name search exists, the rule is not built yet.
+- **A namesake with a different display name is not found.** The name search is exact, so if one of two people is stored
+  as `Anna Schmidt (Sales)`, a search for `Anna Schmidt` finds only the other. The role check of ADR-013 and the human
+  approval are what is left to notice it. The demo directory has no such names, a real tenant may.
 - **`check_user` shows personal data to any caller.** It returns the name, groups and licences of any user in the
   configured domain. With no inbound authentication, no rate limit and no call log yet, a local process could read the
   directory one UPN at a time. The data is synthetic until a real tenant is connected, so all three must exist by then.

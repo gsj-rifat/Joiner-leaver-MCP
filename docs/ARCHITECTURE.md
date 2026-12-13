@@ -260,13 +260,18 @@ holds no logic, and it is given no writer.
 
 `core/interfaces/directory.py` splits the directory in two. `DirectoryReader.get_account(upn)` returns a
 `DirectoryAccount` (upn, display name, enabled, usage location, groups, licences, all by name) or `None`.
+`DirectoryReader.find_by_name(name)` returns every account with exactly that full name, disabled ones too, sorted by
+UPN. Case, extra spaces and the German spellings (`ä` or `ae`, `ß` or `ss`) do not matter, see `name_key` in
+`core/logic/person_name.py`. The base class drops near matches, so an adapter may search loosely, but it must return
+everyone or raise: a cut-off result could make one of two namesakes look like the only one. It is not an MCP tool.
+The leaver rule of ADR-013 will use it.
 `DirectoryWriter` has one method per step kind: `create_user`, `set_usage_location`, `add_group`, `remove_group`,
 `assign_license`, `remove_license`, `disable_user`, `revoke_sessions`. There is no delete. Each returns a `ChangeResult`
 whose outcome is `applied`, `already_done` (it was in place, so a retry is safe) or `simulated` (dry run).
 `create_user` always creates the account disabled. `revoke_sessions` is the one write that answers `applied` on
 every call, because a new sign-in can happen between two calls.
 The public methods are concrete and check the UPN first with `is_valid_upn`, then call the `_` method an
-implementation provides. Errors: `DirectoryNotFound`, `DirectoryConflict`, `InvalidUpn`, `DirectoryThrottled` (with
+implementation provides. Errors: `DirectoryNotFound`, `DirectoryConflict`, `InvalidUpn`, `InvalidName` (blank), `DirectoryThrottled` (with
 `retry_after_seconds`). They never carry a UPN or a credential.
 
 | Piece | Where | Role |
@@ -280,7 +285,8 @@ implementation provides. Errors: `DirectoryNotFound`, `DirectoryConflict`, `Inva
 The tools receive a `Directory(reader, writer_for_plan)` and call `writer_for_plan()` once at the start of each plan,
 so they do not know which mode they run in, and nothing a dry-run preview simulated carries over to another ticket. The policy engine still
 decides whether a step may run. This layer only guarantees that in dry run nothing can be written.
-Tests: `tests/contract/test_directory_contract.py` (any provider that really writes, the fake for now),
+Tests: `tests/contract/test_directory_contract.py` and `test_directory_search_contract.py` (any provider that really
+writes, the fake for now),
 `tests/adapters/test_dry_run_directory.py` (the inner directory never changes, never `applied`) and
 `tests/infrastructure/test_container_directory.py` (`DRY_RUN` true wraps with a new wrapper per plan, false does not).
 `infrastructure/container.py` picks the provider (`build_ticket_provider`) and builds the app (`build_app`).
