@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from jml_mcp.core.entities.directory import ChangeResult, DirectoryAccount
+from jml_mcp.core.logic.person_name import name_key
 from jml_mcp.core.logic.upn import is_valid_upn
 
 
@@ -20,6 +21,10 @@ class DirectoryConflict(DirectoryError):
 
 class InvalidUpn(DirectoryError):
     """The UPN is not `local@<configured domain>`. It is refused before anything is asked."""
+
+
+class InvalidName(DirectoryError):
+    """The name is blank. It is refused before anything is asked."""
 
 
 class DirectoryThrottled(DirectoryError):
@@ -48,8 +53,22 @@ class DirectoryReader(UpnGuard, ABC):
         self._require_upn(upn)
         return await self._find_account(upn)
 
+    async def find_by_name(self, name: str) -> tuple[DirectoryAccount, ...]:
+        """Everyone with exactly this full name, disabled accounts too, sorted by UPN."""
+        wanted = name_key(name)
+        if not wanted:
+            raise InvalidName("a name is needed")
+        found = await self._search_name(name)
+        exact = (account for account in found if name_key(account.display_name) == wanted)
+        return tuple(sorted(exact, key=lambda account: account.upn))
+
     @abstractmethod
     async def _find_account(self, upn: str) -> DirectoryAccount | None: ...
+
+    @abstractmethod
+    async def _search_name(self, name: str) -> Iterable[DirectoryAccount]:
+        """At least everyone `name_key` treats as this name, or raise. A cut-off result would make
+        one of two namesakes look like the only one. Near matches are fine, they are dropped."""
 
 
 class DirectoryWriter(UpnGuard, ABC):

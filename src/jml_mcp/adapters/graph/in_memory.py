@@ -58,6 +58,10 @@ class InMemoryDirectory(DirectoryProvider):
         self._gate()
         return self._accounts.get(upn.casefold())
 
+    async def _search_name(self, name: str) -> Iterable[DirectoryAccount]:
+        self._gate()
+        return tuple(self._accounts.values())
+
     async def _create_user(self, upn: str, display_name: str) -> ChangeResult:
         self._gate()
         if upn.casefold() in self._accounts:

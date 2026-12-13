@@ -15,6 +15,7 @@ from jml_mcp.core.interfaces.directory import (
     DirectoryReader,
     DirectoryThrottled,
     DirectoryWriter,
+    InvalidName,
     InvalidUpn,
 )
 
@@ -71,6 +72,23 @@ async def test_the_result_of_the_implementation_is_returned() -> None:
     assert result == ChangeResult(outcome=ChangeOutcome.APPLIED, detail="spy")
 
 
+async def test_near_matches_of_an_implementation_never_get_through() -> None:
+    """A real directory may only offer a loose search, so the base class keeps the exact name."""
+    spy = SpyDirectory()
+    spy.people = [
+        DirectoryAccount(upn=f"p{n}@test.example.com", display_name=name)
+        for n, name in enumerate(["Max Musterfrau", "Max Muster", "Maximilian Muster"])
+    ]
+    assert await spy.find_by_name("max muster") == (spy.people[1],)
+
+
+async def test_a_blank_name_never_reaches_the_implementation() -> None:
+    spy = SpyDirectory()
+    with pytest.raises(InvalidName):
+        await spy.find_by_name(" ")
+    assert spy.calls == []
+
+
 def test_there_is_no_way_to_delete_a_user() -> None:
     names = [name.lower() for name in dir(DirectoryProvider)]
     assert not [name for name in names if "delete" in name or "remove_user" in name]
@@ -89,12 +107,15 @@ def test_a_reader_alone_can_be_built_and_has_no_write_methods() -> None:
         async def _find_account(self, upn: str) -> DirectoryAccount | None:
             return None
 
+        async def _search_name(self, name: str) -> list[DirectoryAccount]:
+            return []
+
     reader = _ReadOnly("test.example.com")
     assert not hasattr(reader, "add_group") and not hasattr(reader, "create_user")
 
 
 def test_all_directory_errors_share_a_base_and_the_throttle_says_when_to_retry() -> None:
-    for error in (DirectoryNotFound, InvalidUpn, DirectoryThrottled):
+    for error in (DirectoryNotFound, InvalidName, InvalidUpn, DirectoryThrottled):
         assert issubclass(error, DirectoryError)
     assert DirectoryThrottled(retry_after_seconds=7).retry_after_seconds == 7
 
