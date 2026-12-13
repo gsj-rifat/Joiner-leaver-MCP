@@ -173,6 +173,9 @@ async def test_it_needs_only_a_reader_so_it_has_nothing_to_write_with() -> None:
         async def _find_account(self, upn: str) -> DirectoryAccount | None:
             return None
 
+        async def _search_name(self, name: str) -> list[DirectoryAccount]:
+            return []
+
     dry = DryRunDirectory(_ReadOnly(DOMAIN), DOMAIN)
     assert (await dry.create_user(NEW, "New Name")).outcome is ChangeOutcome.SIMULATED
 

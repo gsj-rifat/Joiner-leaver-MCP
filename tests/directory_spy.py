@@ -10,6 +10,7 @@ class SpyDirectory(DirectoryProvider):
     def __init__(self) -> None:
         super().__init__(DOMAIN)
         self.calls: list[tuple[str, ...]] = []
+        self.people: list[DirectoryAccount] = []
 
     def _done(self, *call: str) -> ChangeResult:
         self.calls.append(call)
@@ -18,6 +19,10 @@ class SpyDirectory(DirectoryProvider):
     async def _find_account(self, upn: str) -> DirectoryAccount | None:
         self.calls.append(("get_account", upn))
         return None
+
+    async def _search_name(self, name: str) -> list[DirectoryAccount]:
+        self.calls.append(("find_by_name", name))
+        return self.people
 
     async def _create_user(self, upn: str, display_name: str) -> ChangeResult:
         return self._done("create_user", upn, display_name)
