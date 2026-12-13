@@ -87,3 +87,11 @@ def test_the_same_upn_twice_in_the_seed_is_refused() -> None:
     ]
     with pytest.raises(ValueError, match="twice"):
         InMemoryDirectory(twice, DOMAIN, groups=set(), licenses=set())
+
+
+async def test_a_failed_name_search_is_an_error_and_never_an_empty_answer() -> None:
+    directory = _directory()
+    directory.fail_next(DirectoryError("down"))
+    with pytest.raises(DirectoryError, match="down"):
+        await directory.find_by_name("Bare User")
+    assert len(await directory.find_by_name("Bare User")) == 1
