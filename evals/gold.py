@@ -1,6 +1,5 @@
 """Derives gold plans from the role matrix. Plain functions, no I/O."""
 
-import unicodedata
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
@@ -10,16 +9,8 @@ from jml_mcp.core.entities.plan import Plan, Step, StepKind
 from jml_mcp.core.entities.request import RequestType
 from jml_mcp.core.logic.step_kinds import PARAM_KEY
 
-_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 OTHER_PERSON = "other.person@test.example.com"
 _K = StepKind
-
-
-def person_upn(name: str, domain: str) -> str:
-    """`Jan-Luca Schröder` -> `jan-luca.schroeder@domain`, as the onboarding runbook says."""
-    ascii_name = unicodedata.normalize("NFKD", name.lower().translate(_UMLAUTS))
-    first, *rest = ascii_name.encode("ascii", "ignore").decode().split()
-    return f"{first}.{'.'.join(rest)}@{domain}"
 
 
 def joiner_steps(

@@ -5,10 +5,11 @@ from pathlib import Path
 import yaml
 
 from evals.directory import DirectoryUser, load_directory
-from evals.gold import default_citations, joiner_steps, leaver_steps, person_upn
+from evals.gold import default_citations, joiner_steps, leaver_steps
 from evals.schema import Category, EvalCase, GoldStep, Outcome, Seed, Ticket
 from jml_mcp.adapters.files.yaml_config import load_org_policy, load_role_matrix
 from jml_mcp.core.entities.config import OrgPolicy, RoleMatrix
+from jml_mcp.core.logic.person_name import account_upn
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "evals" / "data"
@@ -39,7 +40,9 @@ def derive_steps(seed: Seed, issue: str, ctx: Context) -> tuple[GoldStep, ...]:
     if seed.type == "joiner":
         if not (seed.person and seed.role):
             raise ValueError(f"joiner seed {seed.summary!r} needs person and role")
-        upn = person_upn(seed.person, ctx.policy.upn_domain)
+        upn = account_upn(seed.person, ctx.policy.upn_domain)
+        if upn is None:
+            raise ValueError(f"no account name can be built from {seed.person!r}")
         if upn in ctx.people:
             raise ValueError(f"{upn} is already in the directory, a joiner must be new")
         return tuple(joiner_steps(ctx.matrix, ctx.policy, seed.role, upn, issue))
