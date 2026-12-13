@@ -1,6 +1,10 @@
+import re
 import unicodedata
 
+from jml_mcp.core.logic.upn import is_valid_upn
+
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
+_NAME_PART = re.compile(r"[a-z]+(-[a-z]+)*", re.ASCII)
 
 
 def name_key(name: str) -> str:
@@ -11,3 +15,17 @@ def name_key(name: str) -> str:
     """
     folded = unicodedata.normalize("NFC", name).casefold().translate(_UMLAUTS)
     return " ".join(folded.split())
+
+
+def account_upn(name: str, domain: str) -> str | None:
+    """`Jan-Luca Schröder` -> `jan-luca.schroeder@domain`, as the onboarding runbook says.
+
+    None when the rule does not cover the name: no last name, a title, or a letter that has no
+    plain spelling. Dropping such a letter would silently give the person another name.
+    """
+    decomposed = unicodedata.normalize("NFD", name_key(name))
+    parts = "".join(c for c in decomposed if not unicodedata.combining(c)).split(" ")
+    if len(parts) < 2 or not all(_NAME_PART.fullmatch(part) for part in parts):
+        return None
+    upn = f"{'.'.join(parts)}@{domain}"
+    return upn if is_valid_upn(upn, domain) else None
