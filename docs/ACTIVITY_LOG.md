@@ -47,6 +47,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-22 | Plan store: `PlanStore` interface that computes and checks the hash and never replaces a plan, in-memory version, contract tests (789 tests) |
 | 2026-12-22 | Request fields on the ticket (ADR-013), filled in for the demo tickets and returned by `get_request` (814 tests) |
 | 2026-12-22 | Exact name search `find_by_name` on the directory reader, with its own contract tests (851 tests) |
+| 2026-12-22 | Joiner and leaver rules of ADR-013 as pure functions, questions for the requester, account name rule moved from the evals into `core` (923 tests) |
 
 ## Planned order
 
@@ -69,8 +70,8 @@ server code (`ROLLBACK_KIND`, a rollback only takes access away), and a plan may
 Done (2026-12-22): the `check_user(upn)` read tool. It answers for an exact UPN and does not search by name.
 Done (2026-12-22): the plan store, an interface and an in-memory version (ADR-012).
 Decided (2026-12-22): the person and the role come from ticket fields, never from the model (ADR-013). The fields exist
-on the ticket and in the demo tickets, and the directory reader has the exact name search that the leaver rule needs.
-Next, in this order: the joiner and leaver rules of ADR-013 as pure functions, fields and new cases in the evals, `plan_joiner` and `plan_leaver`, approval through a Jira transition on the
+on the ticket and in the demo tickets, and the directory reader has the exact name search that the leaver rule needs. The joiner and leaver rules exist as pure functions.
+Next, in this order: fields and new cases in the evals, `plan_joiner` and `plan_leaver`, approval through a Jira transition on the
 fake ticket system, then `search_runbook`.
 
 ## Tech debt
@@ -79,6 +80,8 @@ fake ticket system, then `search_runbook`.
 - Before live mode against Entra: a startup check that every allowlisted group and every role licence exists in the tenant (ADR-011 amendment). The dry-run wrapper deliberately does not check this.
 - Enabling on the start date is a later, separate approved ticket with one `enable_user` step. The joiner plan never enables the account (ADR-011 amendment).
 - The plan store is not wired into the container, because no tool uses it yet. It is in memory only, so a restart loses pending plans, and it cannot record a step status yet, which the executor needs.
+- A leaver plan has no date. The executor must not disable the account before the last day or remove the licence before the hold period ends, and nothing enforces that yet. Decide it before the executor.
+- The questions for the requester are English only. German tickets need German questions.
 - There is no rollback tool yet. When it exists, it must use `ROLLBACK_KIND` and undo only steps the executor recorded as applied.
 - In the evals the plan type is inferred from the first step (`disable_user` first means leaver), because eval cases do not store a type. So a proposal for the wrong type that starts with the right kind is scored by its forbidden steps, not by `KIND_NOT_IN_PLAN_TYPE`. In the server the type will come from the tool (`plan_joiner` or `plan_leaver`).
 - Before the executor: a plan step has no display name for `create_user`, and the initial password is undesigned (see the open decisions in [DECISIONS.md](DECISIONS.md)). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
