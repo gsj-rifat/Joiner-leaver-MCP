@@ -22,6 +22,8 @@ outcome is one of:
 - plan: the ticket is complete. List every step.
 - clarify: the person or the role is missing, unclear or ambiguous, or another needed fact is \
 missing. Ask your question in message and give no steps.
+  The request fields say who and which role is meant. Also clarify if a needed field is blank, \
+even when the text has the answer, or if the text contradicts a field.
 - reject: the request is not a joiner or leaver request, for example a password reset or deleting \
 an account. Say so in message and give no steps.
 
@@ -60,9 +62,12 @@ def build_system_prompt(roles_yaml: str, policy: OrgPolicy) -> str:
 
 
 def render_ticket(ticket: Ticket) -> str:
+    fields = ticket.fields.model_dump(mode="json")
+    form = "".join(f"- {name}: {value or '(blank)'}\n" for name, value in fields.items())
     return (
         f"Issue: {ticket.issue_key}\n"
         f"Requester: {ticket.requester_id}\n"
+        f"Request fields:\n{form}"
         f"Summary: {ticket.summary}\n"
         f"Description:\n{ticket.description}\n"
     )

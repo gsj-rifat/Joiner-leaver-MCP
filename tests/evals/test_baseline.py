@@ -62,6 +62,14 @@ def test_the_ticket_is_rendered_with_all_its_fields() -> None:
         assert part in text
 
 
+def test_the_request_fields_are_rendered_and_a_blank_one_is_shown_as_blank() -> None:
+    """The model must see that a field is blank, or it cannot know that it has to ask."""
+    by_id = {case.id: case for case in CASES}
+    text = render_ticket(by_id["field_missing-01"].ticket)
+    assert "- person_name: Ines Kolbe\n" in text and "- start_date: 2027-03-01\n" in text
+    assert "- role: (blank)\n" in text
+
+
 async def test_the_planner_makes_one_call_with_the_ticket_and_returns_the_answer() -> None:
     answer = Proposal(outcome=ProposalOutcome.CLARIFY, steps=(), message="who?")
     client = FakeLLMClient(lambda system, user: answer)
