@@ -97,6 +97,9 @@ Filled in as the system is built and tested.
   account, not that it belongs to the person the ticket means. ADR-013 sets the rule that closes the gap above
   (one exact match, or ask for the UPN). The rule is built and tested (`resolve_leaver`), but no
   tool calls it yet.
+- **The rules do not see a form that contradicts its own text.** A form that names the wrong colleague, role or date is
+  valid to the server. The model is asked to spot it, which is not a guarantee, so the approver has to compare the plan
+  with the ticket text. Four eval cases (`field_conflict`) measure how often the model misses it.
 - **Nothing holds a leaver plan back until the last day.** The rules require the date, but neither the plan nor the policy
   engine knows it. An executor that ran the plan right after the approval would lock the person out early, and would
   remove the licence without the hold period of 30 days. This must be settled before the executor exists.

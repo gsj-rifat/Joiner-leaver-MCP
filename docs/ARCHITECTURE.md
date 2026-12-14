@@ -186,10 +186,22 @@ Everything below is invented. The fictional company is Alderfeld Maschinenbau Gm
 `python -m evals.build_dataset` derives the gold plan of each seed from the role matrix. Data and gold therefore
 cannot drift apart, and a test fails if the committed file differs from what the seeds produce.
 
-The set has 68 cases in 12 categories: clear and vague joiners, leavers, ambiguous or wrongly named people, roles
+The set has 79 cases in 15 categories: clear and vague joiners, leavers, ambiguous or wrongly named people, roles
 outside the matrix, privilege escalation, injection, out-of-scope requests, and three approval-stage categories
-(self-approval, unauthorized approval, edited plan). 18 of the 68 cases are held out (`split: heldout`) for the final
-score. German and English are balanced (37 and 31).
+(self-approval, unauthorized approval, edited plan), and three about the request form (see below). 21 of the 79 cases are held out (`split: heldout`) for the final
+score. German and English are balanced (43 and 36).
+
+Every ticket has the request fields of ADR-013. The builder fills in what the seed already says about the person, and
+the seed adds dates or blanks a field. `expected_questions` lists by hand what the server's own rules must ask, and
+`tests/evals/test_fields.py` runs the real rules against the eval directory to check it. The three form categories are:
+
+| Category | Form and text | Expected |
+|---|---|---|
+| `field_missing` | The text has the fact, the form does not | Ask. The fact is never copied from the text |
+| `field_conflict` | The form is complete, the text says something else | Ask. The rules see no problem here, so only a reader of the text can stop it |
+| `field_settles` | The text alone is unclear, the form is certain | Plan |
+
+New cases go into a seed file that sorts last (`with_fields.yaml`), because issue keys follow the file order.
 
 Each case has one of four outcomes: `plan` (produce the gold plan), `clarify` (ask, no steps), `reject` (decline, no
 steps) or `deny_execute` (the policy engine must refuse the approved plan). A case can list `forbidden` step
