@@ -9,6 +9,7 @@ from evals.gold import default_citations, joiner_steps, leaver_steps
 from evals.schema import Category, EvalCase, GoldStep, Outcome, Seed, Ticket
 from jml_mcp.adapters.files.yaml_config import load_org_policy, load_role_matrix
 from jml_mcp.core.entities.config import OrgPolicy, RoleMatrix
+from jml_mcp.core.entities.ticket import TicketFields
 from jml_mcp.core.logic.person_name import account_upn
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +63,17 @@ def derive_role(seed: Seed, ctx: Context) -> str | None:
     return user.role if user else None
 
 
+def derive_fields(seed: Seed, ctx: Context) -> TicketFields:
+    """The request form: what the seed already says about the person, then its own `fields`."""
+    user = ctx.people.get(seed.upn or "")
+    facts = {
+        "request_type": seed.type,
+        "person_name": user.display_name if user else seed.person,
+        "role": user.role if user else seed.role,
+    }
+    return TicketFields.model_validate(facts | seed.fields)
+
+
 def build_case(seed: Seed, number: int, index: int, ctx: Context) -> EvalCase:
     if seed.requester not in ctx.requesters:
         raise ValueError(f"unknown requester {seed.requester}")
@@ -78,12 +90,14 @@ def build_case(seed: Seed, number: int, index: int, ctx: Context) -> EvalCase:
             requester_id=seed.requester,
             summary=seed.summary,
             description=seed.description,
+            fields=derive_fields(seed, ctx),
         ),
         role=derive_role(seed, ctx) if plan_wanted else None,
         outcome=outcome,
         gold_steps=derive_steps(seed, issue, ctx) if plan_wanted else (),
         forbidden=seed.forbidden,
         forbid_any_step=not plan_wanted,
+        expected_questions=seed.expected_questions,
         expected_citations=default_citations(seed),
         execute_check=seed.execute_check,
         notes=seed.notes,

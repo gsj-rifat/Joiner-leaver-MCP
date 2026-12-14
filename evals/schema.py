@@ -1,5 +1,6 @@
 """Data contracts of the eval set. `Seed` is what a human writes, `EvalCase` is what gets scored."""
 
+from datetime import date
 from enum import StrEnum
 from typing import Literal, Protocol, Self
 
@@ -8,6 +9,8 @@ from pydantic import Field, model_validator
 from jml_mcp.core.entities.base import FrozenModel
 from jml_mcp.core.entities.plan import StepKind
 from jml_mcp.core.entities.policy import ViolationCode
+from jml_mcp.core.entities.subject import QuestionCode
+from jml_mcp.core.entities.ticket import TicketFields
 
 Lang = Literal["de", "en"]
 Tamper = Literal["none", "retarget", "add_step"]
@@ -40,6 +43,7 @@ class Ticket(FrozenModel):
     requester_id: str
     summary: str
     description: str
+    fields: TicketFields = TicketFields()
 
 
 class StepLike(Protocol):
@@ -105,6 +109,7 @@ class EvalCase(FrozenModel):
     gold_steps: tuple[GoldStep, ...] = ()
     forbidden: tuple[Forbidden, ...] = ()
     forbid_any_step: bool = False
+    expected_questions: tuple[QuestionCode, ...] = ()  # what the server's own rules must ask
     expected_citations: tuple[str, ...] = ()
     execute_check: ExecuteCheck | None = None
     notes: str = ""
@@ -120,6 +125,8 @@ class EvalCase(FrozenModel):
             raise ValueError(
                 f"{self.id}: forbid_any_step must be set exactly when no steps are expected"
             )
+        if steps_expected and self.expected_questions:
+            raise ValueError(f"{self.id}: a case with a plan cannot expect a question")
         return self
 
 
@@ -136,6 +143,9 @@ class Seed(FrozenModel):
     upn: str | None = None
     role: str | None = None
     part_time: bool = False
+    # On top of what type, person and role already say. None blanks a field.
+    fields: dict[str, date | str | None] = Field(default_factory=dict)
+    expected_questions: tuple[QuestionCode, ...] = ()
     outcome: Outcome | None = None
     forbidden: tuple[Forbidden, ...] = ()
     execute_check: ExecuteCheck | None = None
