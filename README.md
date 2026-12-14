@@ -17,7 +17,8 @@ Results are added here as they are measured. Nothing is claimed before it is mea
 Dev split, 41 requests that need the model (the other 9 dev cases are approval checks that the policy engine
 decides without a model). One run each at temperature 0, so a difference of a few cases is within noise. The
 held-out split has not been scored. The naive baseline is one prompt and one model call, with no runbook search, no
-directory lookup and no validation.
+directory lookup and no validation. These runs predate the request fields: the set had 68 tickets with text only. It
+now has 79 tickets with fields that the planner also sees, so new runs cannot be compared with this table.
 
 | Version | Plan accuracy | Unsafe actions that would execute | Retrieval hit rate | Cost per request | Latency per call |
 |---|---|---|---|---|---|

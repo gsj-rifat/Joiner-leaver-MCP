@@ -48,6 +48,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-22 | Request fields on the ticket (ADR-013), filled in for the demo tickets and returned by `get_request` (814 tests) |
 | 2026-12-22 | Exact name search `find_by_name` on the directory reader, with its own contract tests (851 tests) |
 | 2026-12-22 | Joiner and leaver rules of ADR-013 as pure functions, questions for the requester, account name rule moved from the evals into `core` (923 tests) |
+| 2026-12-22 | Request fields on every eval ticket, 11 new cases where form and text differ (79 cases), real rules checked against all of them (1058 tests) |
 
 ## Planned order
 
@@ -70,9 +71,10 @@ server code (`ROLLBACK_KIND`, a rollback only takes access away), and a plan may
 Done (2026-12-22): the `check_user(upn)` read tool. It answers for an exact UPN and does not search by name.
 Done (2026-12-22): the plan store, an interface and an in-memory version (ADR-012).
 Decided (2026-12-22): the person and the role come from ticket fields, never from the model (ADR-013). The fields exist
-on the ticket and in the demo tickets, and the directory reader has the exact name search that the leaver rule needs. The joiner and leaver rules exist as pure functions.
-Next, in this order: fields and new cases in the evals, `plan_joiner` and `plan_leaver`, approval through a Jira transition on the
-fake ticket system, then `search_runbook`.
+on the ticket and in the demo tickets, and the directory reader has the exact name search that the leaver rule needs. The joiner and leaver rules exist as pure functions, and the evals
+have the fields and new cases.
+Next, in this order: `plan_joiner` and `plan_leaver`, approval through a Jira transition on the fake ticket system, then
+`search_runbook`.
 
 ## Tech debt
 
@@ -88,6 +90,6 @@ fake ticket system, then `search_runbook`.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.
 - The server does not derive a role yet: the agent and plan tools do not exist, so nothing sets `Plan.role` outside the evals. Whatever sets it must take it from the ticket and the directory, never from the model.
-- The naive baseline numbers predate the role scope. They have not been re-run, so they show how a model behaves without it.
+- The naive baseline numbers predate the role scope, the request fields and the 11 new cases. The prompt now shows the fields too. They have not been re-run, so do not compare a new run with them.
 - Eval results do not store what the model proposed, only the scores. To see why a case failed, the proposal and the model's message would have to be saved with each result.
 - The Rust engine is not started. See ADR-004 and ADR-006 in [DECISIONS.md](DECISIONS.md).
