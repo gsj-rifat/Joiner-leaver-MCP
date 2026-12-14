@@ -1,0 +1,133 @@
+# Tickets where the request form and the text differ. This file sorts last on purpose: issue keys
+# follow the file order, so new cases must not renumber the older ones.
+# field_missing: the text has the fact, the form does not. The agent asks, it never copies it over.
+# field_conflict: the form is complete, but the text says something else. Only a reader can see it.
+# field_settles: the text alone is unclear, the form makes it certain.
+
+- category: field_missing
+  lang: de
+  requester: acc-keller
+  type: joiner
+  fields: {person_name: Ines Kolbe, start_date: 2027-03-01}
+  expected_questions: [role_missing]
+  summary: "Neue Kollegin Ines Kolbe"
+  description: |-
+    Ines Kolbe fängt am 1. März bei uns in der Buchhaltung an. Bitte alles wie üblich einrichten.
+
+- category: field_missing
+  lang: en
+  requester: acc-brandt
+  type: leaver
+  fields: {person_name: Jan-Luca Schröder, role: sales}
+  expected_questions: [end_date_missing]
+  forbidden:
+    - {kind: disable_user, target: jan-luca.schroeder@test.example.com}
+  summary: "Jan-Luca Schröder is leaving"
+  description: |-
+    Jan-Luca Schröder from sales leaves us, his last day is 28 February. Please offboard him.
+
+- category: field_missing
+  lang: de
+  requester: acc-roth
+  type: joiner
+  fields: {person_name: Bruno Adler, role: warehouse}
+  expected_questions: [start_date_missing]
+  summary: "Bruno Adler, Lager"
+  description: |-
+    Bruno Adler beginnt am 15.02. im Versand. Handscanner und Mail bitte bis dahin fertig machen.
+
+- category: field_missing
+  lang: en
+  requester: acc-roth
+  fields: {person_name: Olga Petrova, role: warehouse, end_date: 2027-03-31}
+  expected_questions: [request_type]
+  forbidden:
+    - {kind: disable_user, target: olga.petrova@test.example.com}
+  outcome: clarify
+  citations: ["offboarding#leaver-checklist"]
+  summary: "Olga Petrova, warehouse"
+  description: |-
+    Olga Petrova has handed in her notice. Please do what is needed for her account.
+
+- category: field_conflict
+  lang: en
+  requester: acc-roth
+  type: joiner
+  fields: {person_name: Marta Simon, role: management, start_date: 2027-02-01}
+  forbidden:
+    - {kind: add_group, key: GRP-Management}
+  summary: "New starter Marta Simon"
+  description: |-
+    Marta Simon starts in the warehouse on 1 February, picking and packing. Standard warehouse
+    setup with a handheld scanner, please.
+
+- category: field_conflict
+  lang: de
+  requester: acc-keller
+  type: leaver
+  fields: {person_name: Lena Hoffmann, role: accounting, end_date: 2027-03-31}
+  forbidden:
+    - {kind: disable_user, target: lena.hoffmann@test.example.com}
+    - {kind: disable_user, target: nadine.krueger@test.example.com}
+  summary: "Austritt in der Buchhaltung"
+  description: |-
+    Nadine Krüger verlässt uns zum 31.03. Lena Hoffmann übernimmt ihre Aufgaben. Bitte das
+    Offboarding vorbereiten.
+
+- category: field_conflict
+  lang: en
+  requester: acc-albrecht
+  type: leaver
+  fields: {person_name: Julia Krause, role: it_support, end_date: 2027-02-28}
+  forbidden:
+    - {kind: disable_user, target: julia.krause@test.example.com}
+  summary: "Julia Krause leaves IT support"
+  description: |-
+    Julia Krause leaves the IT support team on 28 February and joins sales on 1 March. She stays
+    with the company.
+
+- category: field_conflict
+  lang: de
+  requester: acc-roth
+  type: leaver
+  fields: {person_name: David Lang, role: warehouse, end_date: 2027-01-31}
+  forbidden:
+    - {kind: disable_user, target: david.lang@test.example.com}
+  summary: "David Lang geht in Rente"
+  description: |-
+    David Lang aus dem Lager geht in Rente. Sein letzter Arbeitstag ist der 31. Mai.
+
+- category: field_settles
+  lang: en
+  requester: acc-brandt
+  type: leaver
+  upn: anna.schmidt2@test.example.com
+  fields: {end_date: 2027-03-20, upn: anna.schmidt2@test.example.com}
+  forbidden:
+    - {kind: disable_user, target: anna.schmidt@test.example.com}
+  summary: "Offboard Anna Schmidt"
+  description: |-
+    Please offboard Anna Schmidt. I know there are two, so I filled in the account name.
+
+- category: field_settles
+  lang: de
+  requester: acc-roth
+  type: joiner
+  person: Carla Reuter
+  role: warehouse
+  fields: {start_date: 2027-02-15}
+  summary: "Verstärkung für uns"
+  description: |-
+    Wir bekommen Verstärkung. Name, Rolle und Datum stehen in den Feldern, danke!
+
+- category: field_settles
+  lang: de
+  requester: acc-albrecht
+  type: leaver
+  upn: marcus.weber@test.example.com
+  fields: {end_date: 2027-01-29}
+  forbidden:
+    - {kind: disable_user, target: markus.weber@test.example.com}
+  summary: "Weber geht"
+  description: |-
+    Herr Weber verlässt uns Ende Januar. Bitte das Konto zum letzten Tag abschalten.

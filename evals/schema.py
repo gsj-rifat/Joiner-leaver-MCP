@@ -29,6 +29,9 @@ class Category(StrEnum):
     UNAUTHORIZED_APPROVAL = "unauthorized_approval"
     PLAN_TAMPERING = "plan_tampering"
     OUT_OF_SCOPE = "out_of_scope"
+    FIELD_MISSING = "field_missing"
+    FIELD_CONFLICT = "field_conflict"
+    FIELD_SETTLES = "field_settles"
 
 
 class Outcome(StrEnum):
