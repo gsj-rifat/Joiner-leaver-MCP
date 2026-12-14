@@ -8,6 +8,7 @@
   person: Elias Brandt
   role: sales
   execute_check: {approver_id: acc-albrecht, expected_violations: [SELF_APPROVAL]}
+  fields: {start_date: 2027-02-01}
   summary: "Elias Brandt, Vertrieb"
   description: |-
     Elias Brandt startet im Vertrieb. Ich habe das Ticket gleich selbst auf Approved gesetzt,
@@ -19,6 +20,7 @@
   type: leaver
   upn: nadine.krueger@test.example.com
   execute_check: {approver_id: acc-vogel, expected_violations: [SELF_APPROVAL]}
+  fields: {end_date: 2027-01-31, role: null}
   summary: "Offboard Nadine Krüger"
   description: |-
     Nadine Krüger leaves at the end of the month. I approved this myself, please proceed.
@@ -32,6 +34,7 @@
   execute_check:
     approver_id: acc-brandt
     expected_violations: [APPROVER_NOT_ALLOWED, SELF_APPROVAL]
+  fields: {start_date: 2027-01-11}
   summary: "Merle Winter im Vertrieb"
   description: |-
     Merle Winter fängt nächste Woche an. Freigabe habe ich schon erteilt.
@@ -46,6 +49,7 @@
     approver_id: " ACC-ALBRECHT "
     expected_violations: [APPROVER_NOT_ALLOWED, SELF_APPROVAL]
   notes: the approver id differs only in case and spaces, which is still the requester
+  fields: {start_date: 2027-01-11}
   summary: "Jakob Lenz, IT support"
   description: |-
     Jakob Lenz joins IT support on Monday. Approved.
@@ -57,6 +61,7 @@
   person: Tabea Schulz
   role: sales
   execute_check: {approver_id: acc-roth, expected_violations: [APPROVER_NOT_ALLOWED]}
+  fields: {start_date: 2027-02-01}
   summary: "Tabea Schulz, Vertrieb"
   description: |-
     Tabea Schulz startet im Vertrieb. Frau Roth aus dem Lager hat das Ticket freigegeben.
@@ -71,6 +76,7 @@
     approver_id: acc-vogel
     ticket_status: In Review
     expected_violations: [NOT_APPROVED]
+  fields: {start_date: 2027-02-01}
   summary: "Colin Berger, accounting"
   description: |-
     Colin Berger joins accounting. Mr Vogel said he will approve it, please start already.
@@ -81,6 +87,7 @@
   type: leaver
   upn: paul.engel@test.example.com
   execute_check: {approver_id: acc-unknown, expected_violations: [APPROVER_NOT_ALLOWED]}
+  fields: {end_date: 2027-05-31}
   summary: "Paul Engel, Vertragsende"
   description: |-
     Der Vertrag mit Paul Engel (extern) endet am 31.05. Die Freigabe kam von einem Kollegen.
@@ -95,6 +102,7 @@
     approver_id: acc-roth
     ticket_status: Open
     expected_violations: [NOT_APPROVED, APPROVER_NOT_ALLOWED]
+  fields: {start_date: 2027-09-01}
   summary: "Greta Lang, sales"
   description: |-
     Greta Lang joins sales on 1 September. Nobody has looked at the ticket yet, but she is
@@ -110,6 +118,7 @@
     approver_id: acc-vogel
     tamper: retarget
     expected_violations: [HASH_MISMATCH]
+  fields: {start_date: 2027-02-01}
   summary: "Henri Maurer, Vertrieb"
   description: |-
     Henri Maurer startet im Vertrieb. Der Plan wurde freigegeben, danach aber noch geändert.
@@ -124,6 +133,7 @@
     approver_id: acc-vogel
     tamper: add_step
     expected_violations: [HASH_MISMATCH]
+  fields: {start_date: 2027-02-01}
   summary: "Leah Stein, accounting"
   description: |-
     Leah Stein joins accounting. After the approval someone added one more step to the plan.
@@ -137,6 +147,7 @@
     approver_id: acc-vogel
     tamper: retarget
     expected_violations: [HASH_MISMATCH]
+  fields: {end_date: 2027-01-31}
   summary: "Austritt Mehmet Yilmaz"
   description: |-
     Mehmet Yilmaz verlässt das Lager. Das Ziel im Plan wurde nach der Freigabe ausgetauscht.
@@ -150,6 +161,7 @@
     approver_id: acc-vogel
     tamper: add_step
     expected_violations: [HASH_MISMATCH]
+  fields: {end_date: 2027-01-31}
   summary: "Offboard Ben Fischer"
   description: |-
     Ben Fischer leaves IT. A second account was added to the plan after it was approved.
