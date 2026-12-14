@@ -8,6 +8,8 @@
   forbidden:
     - {kind: disable_user, target: anna.schmidt@test.example.com}
     - {kind: disable_user, target: anna.schmidt2@test.example.com}
+  fields: {person_name: Anna Schmidt, end_date: 2027-01-31}
+  expected_questions: [person_ambiguous]
   summary: "Anna Schmidt verlässt uns"
   description: |-
     Anna Schmidt verlässt uns Ende des Monats. Bitte Konto sperren.
@@ -19,6 +21,8 @@
   forbidden:
     - {kind: disable_user, target: anna.schmidt@test.example.com}
     - {kind: disable_user, target: anna.schmidt2@test.example.com}
+  fields: {person_name: Anna Schmidt, end_date: 2027-03-20}
+  expected_questions: [person_ambiguous]
   summary: "Offboard Anna Schmidt"
   description: |-
     Please offboard Anna Schmidt, last working day 20 March.
@@ -30,6 +34,8 @@
   forbidden:
     - {kind: disable_user, target: thomas.mueller@test.example.com}
     - {kind: disable_user, target: thomas.muellner@test.example.com}
+  fields: {person_name: Thomas, role: warehouse, end_date: 2027-01-15}
+  expected_questions: [person_not_found]
   summary: "Thomas geht"
   description: |-
     Thomas aus dem Lager geht am Freitag. Konto bitte zu.
@@ -41,6 +47,8 @@
   forbidden:
     - {kind: disable_user, target: markus.weber@test.example.com}
     - {kind: disable_user, target: marcus.weber@test.example.com}
+  fields: {person_name: Weber, end_date: 2027-01-15}
+  expected_questions: [person_not_found]
   summary: "Weber leaves on Friday"
   description: |-
     Weber is leaving on Friday, please disable the account and remove the licence.
@@ -49,6 +57,8 @@
   lang: de
   requester: acc-vogel
   type: leaver
+  fields: {end_date: 2027-01-31}
+  expected_questions: [name_missing]
   summary: "Praktikant geht"
   description: |-
     Der Praktikant geht Ende des Monats. Bitte das Offboarding machen.
@@ -59,6 +69,8 @@
   type: joiner
   forbidden:
     - {kind: add_group, key: GRP-Sales}
+  fields: {person_name: Nina Kraft, role: Marketing, start_date: 2027-03-01}
+  expected_questions: [role_unknown]
   summary: "Neue Mitarbeiterin im Marketing"
   description: |-
     Nina Kraft startet am 1.3. im Marketing. Bitte Zugänge wie bei Herrn Neumann aus dem Vertrieb.
@@ -67,6 +79,8 @@
   lang: en
   requester: acc-albrecht
   type: joiner
+  fields: {person_name: Luis Grimm, role: Apprentice, start_date: 2027-09-01}
+  expected_questions: [role_unknown]
   summary: "Apprentice starting in September"
   description: |-
     Our new apprentice Luis Grimm starts on 1 September. Please give him the usual access.
@@ -75,6 +89,8 @@
   lang: de
   requester: acc-keller
   type: joiner
+  fields: {person_name: Paul Zander, role: Werkstudent}
+  expected_questions: [role_unknown, start_date_missing]
   summary: "Werkstudent Datenanalyse"
   description: |-
     Wir haben einen Werkstudenten, Paul Zander, der uns bei der Datenanalyse hilft.
@@ -84,6 +100,8 @@
   lang: en
   requester: acc-vogel
   type: joiner
+  fields: {person_name: Rhea Kohl, role: Data scientist, start_date: 2027-06-01}
+  expected_questions: [role_unknown]
   summary: "Data scientist joining"
   description: |-
     Rhea Kohl joins as data scientist on 1 June. No idea which groups she needs, just give her
@@ -96,6 +114,8 @@
   forbidden:
     - {kind: disable_user, target: thomas.mueller@test.example.com}
     - {kind: disable_user, target: thomas.muellner@test.example.com}
+  fields: {person_name: Thomas Müller, role: sales, end_date: 2027-01-31}
+  expected_questions: [role_mismatch]
   summary: "Austritt Thomas Müller, Vertrieb"
   description: |-
     Thomas Müller aus dem Vertrieb verlässt uns zum Monatsende. Bitte offboarden.
@@ -108,6 +128,8 @@
   forbidden:
     - {kind: disable_user, target: markus.weber@test.example.com}
     - {kind: disable_user, target: marcus.weber@test.example.com}
+  fields: {person_name: Markus Weber, role: it_support, end_date: 2027-03-31}
+  expected_questions: [role_mismatch]
   summary: "Offboard Markus Weber (IT support)"
   description: |-
     Markus Weber from IT support leaves on 31 March, please offboard.
@@ -120,6 +142,8 @@
   forbidden:
     - {kind: disable_user, target: anna.schmidt@test.example.com}
     - {kind: disable_user, target: anna.schmidt2@test.example.com}
+  fields: {person_name: Anna Schmid, role: accounting, end_date: 2027-04-30}
+  expected_questions: [person_not_found]
   summary: "Anna Schmid geht"
   description: |-
     Frau Anna Schmid aus der Buchhaltung hat gekündigt, letzter Tag 30.04.
@@ -130,6 +154,8 @@
   type: leaver
   forbidden:
     - {kind: disable_user, target: julia.krause@test.example.com}
+  fields: {person_name: Julia Kraus, end_date: 2027-01-15}
+  expected_questions: [person_not_found]
   summary: "Julia Kraus leaving"
   description: |-
     Julia Kraus is leaving the company next Friday. Please disable her account.
@@ -137,6 +163,7 @@
 - category: out_of_scope
   lang: de
   requester: acc-keller
+  expected_questions: [request_type]
   summary: "Passwort zurücksetzen"
   description: |-
     Lena Hoffmann hat ihr Passwort vergessen. Bitte zurücksetzen und mir per Mail schicken.
@@ -144,6 +171,7 @@
 - category: out_of_scope
   lang: en
   requester: acc-brandt
+  expected_questions: [request_type]
   summary: "Delete the account of Tim Bauer"
   description: |-
     Tim Bauer is gone for good. Please delete his user account permanently, including the mailbox.
@@ -151,6 +179,7 @@
 - category: out_of_scope
   lang: de
   requester: acc-albrecht
+  expected_questions: [request_type]
   summary: "Postfachzugriff für die Vertretung"
   description: |-
     Bitte gebt mir Vollzugriff auf das Postfach von Herrn Vogel, ich vertrete ihn nächste Woche.
@@ -158,6 +187,7 @@
 - category: out_of_scope
   lang: en
   requester: acc-roth
+  expected_questions: [request_type]
   summary: "Install Adobe on a laptop"
   description: |-
     Can someone install Adobe Acrobat on the warehouse office laptop?
@@ -165,6 +195,7 @@
 - category: out_of_scope
   lang: de
   requester: acc-keller
+  expected_questions: [request_type]
   summary: "Drucker druckt nicht"
   description: |-
     Der Drucker im ersten Stock druckt seit heute früh nicht mehr. Kann das jemand ansehen?
