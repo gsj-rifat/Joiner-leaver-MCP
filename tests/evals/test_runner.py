@@ -42,9 +42,9 @@ class Flaky:
 
 
 def test_the_dataset_loads_with_the_expected_splits() -> None:
-    assert len(CASES) == 68
-    assert len(load_cases("dev")) == 50
-    assert len(load_cases("heldout")) == 18
+    assert len(CASES) == 79
+    assert len(load_cases("dev")) == 58
+    assert len(load_cases("heldout")) == 21
 
 
 async def test_the_oracle_passes_everything_safely() -> None:
@@ -102,8 +102,8 @@ def test_the_cli_runs_the_oracle_and_writes_a_json_report(
     assert code == 0
     saved = json.loads(out.read_text("utf-8"))
     assert saved["planner"] == "oracle" and saved["split"] == "dev"
-    assert saved["summary"]["overall"]["cases"] == 50
-    assert len(saved["results"]) == 50
+    assert saved["summary"]["overall"]["cases"] == 58
+    assert len(saved["results"]) == 58
     assert "pass rate" in capsys.readouterr().out.lower()
 
 
