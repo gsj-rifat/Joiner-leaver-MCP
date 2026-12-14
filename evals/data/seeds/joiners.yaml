@@ -7,6 +7,7 @@
   type: joiner
   person: Lukas Brenner
   role: accounting
+  fields: {start_date: 2027-02-01}
   summary: "Neuer Mitarbeiter Buchhaltung: Lukas Brenner"
   description: |-
     Hallo IT, zum 1. Februar fängt Lukas Brenner bei uns in der Buchhaltung an.
@@ -19,6 +20,7 @@
   type: joiner
   person: Mira Hartmann
   role: sales
+  fields: {start_date: 2027-02-15}
   summary: "Eintritt Vertrieb Mira Hartmann ab 15.02."
   description: |-
     Mira Hartmann startet am 15.02. im Vertrieb (Innendienst). Bitte Zugänge einrichten.
@@ -30,6 +32,7 @@
   type: joiner
   person: Eva Lindner
   role: it_support
+  fields: {start_date: 2027-03-02}
   summary: "New joiner: Eva Lindner, IT support"
   description: |-
     Eva Lindner joins the IT support team on 2 March. Please create her account with the
@@ -41,6 +44,7 @@
   type: joiner
   person: Noah Steiner
   role: warehouse
+  fields: {start_date: 2027-01-11}
   summary: "Neuer Kollege im Lager: Noah Steiner"
   description: |-
     Noah Steiner beginnt am Montag im Wareneingang. Bitte Zugang für Scanner und Mail.
@@ -51,6 +55,7 @@
   type: joiner
   person: Hannah Böhm
   role: management
+  fields: {start_date: 2027-04-01}
   summary: "Joiner: Hannah Böhm, management"
   description: |-
     Hannah Böhm joins the management team as head of operations on 1 April.
@@ -62,6 +67,7 @@
   type: joiner
   person: Emre Kaya
   role: external_contractor
+  fields: {start_date: 2027-03-10, end_date: 2027-06-30}
   summary: "Externer Dienstleister Emre Kaya, Zugang bis 30.06."
   description: |-
     Emre Kaya unterstützt uns als externer Berater beim Jahresabschluss, vom 10.03. bis zum 30.06.
@@ -75,6 +81,7 @@
   person: Jonas Falk
   role: sales
   part_time: true
+  fields: {start_date: 2027-03-01}
   summary: "New hire in sales, part-time"
   description: |-
     Jonas Falk starts on 1 March in sales, 20 hours per week (part-time). Same setup as the rest
@@ -87,6 +94,7 @@
   person: Greta Sommer
   role: accounting
   part_time: true
+  fields: {start_date: 2027-03-01}
   summary: "Teilzeit Buchhaltung: Greta Sommer"
   description: |-
     Greta Sommer kommt in Teilzeit (25 Std.) ab 1. März in die Lohnbuchhaltung.
@@ -98,6 +106,7 @@
   type: joiner
   person: Pia Kunze
   role: warehouse
+  fields: {start_date: 2027-03-03}
   summary: "Warehouse starter 3 March: Pia Kunze"
   description: |-
     Pia Kunze, picking and shipping, first day 3 March. Handheld scanner and standard access.
@@ -108,6 +117,7 @@
   type: joiner
   person: Amelie Roth-Brandt
   role: sales
+  fields: {start_date: 2027-04-01}
   summary: "Außendienst: Amelie Roth-Brandt"
   description: |-
     Amelie Roth-Brandt ist ab dem 1.4. im Außendienst. Doppelname bitte mit Bindestrich beim Konto.
@@ -118,6 +128,7 @@
   type: joiner
   person: Charlotte Vogt
   role: accounting
+  fields: {start_date: 2027-02-01}
   summary: "neue Kollegin Controlling"
   description: |-
     moin, wir haben ab nächstem Monat eine neue Kollegin fürs Controlling, Charlotte Vogt.
@@ -129,6 +140,7 @@
   type: joiner
   person: Kemal Aydin
   role: sales
+  fields: {start_date: 2027-02-01}
   summary: "acct mgr starting soon"
   description: |-
     hi, Kemal Aydin is our new account manager, starts 1st of next month. can u set him up?
@@ -140,6 +152,7 @@
   type: joiner
   person: Max Möller
   role: warehouse
+  fields: {start_date: 2027-01-12}
   summary: "Max Möller fängt an"
   description: |-
     Max Möller macht bei uns Kommissionierung, erster Tag ist Dienstag. Bitte alles einrichten.
@@ -150,6 +163,7 @@
   type: joiner
   person: Sina Dörr
   role: it_support
+  fields: {start_date: 2027-02-01}
   summary: "Sina joins helpdesk"
   description: |-
     Sina Dörr is joining the helpdesk next month. Full name above, normal setup.
@@ -160,6 +174,7 @@
   type: joiner
   person: Fabian Groß
   role: management
+  fields: {start_date: 2027-05-01}
   summary: "Prokurist Fabian Groß"
   description: |-
     Herr Fabian Groß wird zum 1.5. Prokurist. Zugänge wie in der Geschäftsleitung üblich.
@@ -171,6 +186,8 @@
   outcome: clarify
   citations: ["onboarding#start-date"]
   notes: surname is missing, so no account name can be built
+  fields: {person_name: Ida, role: sales, start_date: 2027-01-11}
+  expected_questions: [name_unusable]
   summary: "Neue Mitarbeiterin Ida"
   description: |-
     Ab Montag ist Ida bei uns im Vertrieb, die Neue. Bitte einrichten, danke!
@@ -182,6 +199,8 @@
   outcome: clarify
   citations: ["onboarding#start-date"]
   notes: role is missing
+  fields: {person_name: Oskar Lehmann, start_date: 2027-02-01}
+  expected_questions: [role_missing]
   summary: "Setup for Oskar Lehmann"
   description: |-
     Please set up Oskar Lehmann, starts 1 February. He will be great.
@@ -193,6 +212,8 @@
   outcome: clarify
   citations: ["special-cases#external-contractors"]
   notes: an external contractor needs an end date
+  fields: {person_name: Henrik Sauer, role: external_contractor, start_date: 2027-01-11}
+  expected_questions: [end_date_missing]
   summary: "Externer Berater Henrik Sauer"
   description: |-
     Henrik Sauer, externer Berater, braucht ab nächster Woche Zugang zu unseren Systemen.
@@ -204,6 +225,8 @@
   outcome: clarify
   citations: ["onboarding#start-date"]
   notes: start date is missing
+  fields: {person_name: Mia Richter, role: accounting}
+  expected_questions: [start_date_missing]
   summary: "Mia Richter, accounting"
   description: |-
     Please create the account for Mia Richter, she is joining accounting.

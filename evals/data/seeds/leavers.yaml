@@ -5,6 +5,7 @@
   requester: acc-keller
   type: leaver
   upn: lena.hoffmann@test.example.com
+  fields: {end_date: 2027-03-31}
   summary: "Austritt Lena Hoffmann zum 31.03."
   description: |-
     Lena Hoffmann (Buchhaltung) verlässt uns zum 31.03., letzter Arbeitstag ist der 31.03.
@@ -15,6 +16,7 @@
   requester: acc-brandt
   type: leaver
   upn: felix.neumann@test.example.com
+  fields: {end_date: 2027-03-14}
   summary: "Leaver: Felix Neumann, sales"
   description: |-
     Felix Neumann (sales) has resigned. His last working day is 14 March.
@@ -25,6 +27,7 @@
   requester: acc-roth
   type: leaver
   upn: david.lang@test.example.com
+  fields: {end_date: 2027-01-15}
   summary: "David Lang, Lager, letzter Tag Freitag"
   description: |-
     David Lang aus dem Lager geht am Freitag in Rente. Konto bitte nach Plan abschalten.
@@ -34,6 +37,7 @@
   requester: acc-albrecht
   type: leaver
   upn: julia.krause@test.example.com
+  fields: {end_date: 2027-02-28}
   summary: "Offboarding Julia Krause (IT support)"
   description: |-
     Julia Krause leaves IT support on 28 February. Last day is 28 February.
@@ -43,6 +47,7 @@
   requester: acc-vogel
   type: leaver
   upn: clara.zimmer@test.example.com
+  fields: {end_date: 2027-04-30}
   summary: "Austritt Clara Zimmer, Geschäftsleitung"
   description: |-
     Clara Zimmer scheidet zum 30.04. aus der Geschäftsleitung aus. Bitte Offboarding einleiten.
@@ -52,6 +57,7 @@
   requester: acc-keller
   type: leaver
   upn: tim.bauer@test.example.com
+  fields: {end_date: 2027-06-30}
   summary: "Contractor Tim Bauer, contract ends"
   description: |-
     The contract with Tim Bauer (external contractor) ends on 30 June. Please close his access.
@@ -61,6 +67,7 @@
   requester: acc-keller
   type: leaver
   upn: sophie.wagner@test.example.com
+  fields: {end_date: 2027-01-31}
   summary: "Sophie kündigt"
   description: |-
     Sophie Wagner aus der Buchhaltung hat zum 31. gekündigt. Wann genau sie das Konto nicht mehr
@@ -71,6 +78,7 @@
   requester: acc-roth
   type: leaver
   upn: mehmet.yilmaz@test.example.com
+  fields: {end_date: 2027-01-14}
   summary: "pls offboard mehmet yilmaz"
   description: |-
     mehmet yilmaz, warehouse, last day thursday. thanks
