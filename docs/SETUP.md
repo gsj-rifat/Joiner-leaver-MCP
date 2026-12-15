@@ -54,7 +54,8 @@ with the code that reads them.
 uv run python -m jml_mcp
 ```
 
-It serves Streamable HTTP at `http://127.0.0.1:8000/mcp` with two read tools: `get_request`, backed by the synthetic
+It serves Streamable HTTP at `http://127.0.0.1:8000/mcp` with two plan tools, `plan_joiner` and `plan_leaver` (try them on the
+demo tickets, they change no account), and two read tools: `get_request`, backed by the synthetic
 tickets `HR-101`, `HR-102` and `HR-103`, and `check_user`, backed by the synthetic people in
 `config/demo_directory.yaml` (try `tim.bauer@test.example.com`). No key and no external service are needed. Run it from the project root, or
 set `CONFIG_DIR`. To try it, connect an MCP client to that URL, or use the FastMCP client in Python.
