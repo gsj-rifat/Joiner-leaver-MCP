@@ -56,6 +56,8 @@ async def test_the_rules_find_the_person_and_role_of_the_gold_plan(case: EvalCas
     assert isinstance(result, Joiner | Leaver)
     upn = result.upn if isinstance(result, Joiner) else result.account.upn
     assert upn == case.gold_steps[0].target
+    if isinstance(result, Joiner):
+        assert result.display_name == case.gold_steps[0].key
     # A leaver's role is optional on the form, so it may be blank. It is never another role.
     assert result.role == case.role or (isinstance(result, Leaver) and result.role is None)
 
