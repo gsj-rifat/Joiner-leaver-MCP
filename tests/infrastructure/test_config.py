@@ -78,6 +78,19 @@ async def test_the_wired_app_serves_the_demo_tickets() -> None:
     assert result.structured_content["reporter_id"] == "acc-keller"
 
 
+@pytest.mark.parametrize(
+    ("tool", "key", "upn"),
+    [("plan_joiner", "HR-101", "lena.wagner"), ("plan_leaver", "HR-102", "felix.neumann")],
+)
+async def test_the_wired_app_plans_the_demo_tickets(tool: str, key: str, upn: str) -> None:
+    app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
+    async with Client(app) as client:
+        result = await client.call_tool(tool, {"issue_key": key})
+    assert result.structured_content is not None
+    assert result.structured_content["questions"] == []
+    assert result.structured_content["plan"]["steps"][0]["target"] == f"{upn}@test.example.com"
+
+
 async def test_the_wired_app_reads_the_demo_directory() -> None:
     app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
     async with Client(app) as client:
