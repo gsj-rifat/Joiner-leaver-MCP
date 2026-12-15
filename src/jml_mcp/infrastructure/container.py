@@ -12,13 +12,16 @@ from jml_mcp.adapters.graph.dry_run import DryRunDirectory
 from jml_mcp.adapters.graph.in_memory import InMemoryDirectory
 from jml_mcp.adapters.jira.in_memory import InMemoryTicketProvider
 from jml_mcp.adapters.llm.gemini import GeminiClient
-from jml_mcp.core.interfaces.directory import Directory
+from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
+from jml_mcp.core.interfaces.directory import Directory, DirectoryReader
 from jml_mcp.core.interfaces.llm import LLMClient
 from jml_mcp.core.interfaces.tickets import TicketProvider
 from jml_mcp.core.logic.directory_seed import build_accounts
-from jml_mcp.core.logic.settings_builder import ConfigError
+from jml_mcp.core.logic.python_policy import PythonPolicyEngine
+from jml_mcp.core.logic.settings_builder import ConfigError, build_policy_settings
 from jml_mcp.infrastructure.config import Settings
 from jml_mcp.server import build_server
+from jml_mcp.tools.plan import Planning
 
 
 def build_llm_client(settings: Settings) -> LLMClient:
@@ -53,5 +56,24 @@ def build_directory(settings: Settings) -> Directory:
     return Directory(reader=tenant, writer_for_plan=lambda: tenant)
 
 
+def build_planning(
+    settings: Settings, tickets: TicketProvider, directory: DirectoryReader
+) -> Planning:
+    """The plan tools get a reader and never a writer. An unsafe configuration fails here."""
+    matrix = load_role_matrix(settings.config_dir / "roles.yaml")
+    policy = load_org_policy(settings.config_dir / "policy.yaml")
+    policy_settings = build_policy_settings(matrix, policy, settings.dry_run)
+    return Planning(
+        tickets=tickets,
+        directory=directory,
+        plans=InMemoryPlanStore(),
+        engine=PythonPolicyEngine(policy_settings),
+        matrix=matrix,
+        policy=policy,
+        settings=policy_settings,
+    )
+
+
 def build_app(settings: Settings) -> FastMCP:
-    return build_server(build_ticket_provider(settings), build_directory(settings).reader)
+    tickets, directory = build_ticket_provider(settings), build_directory(settings).reader
+    return build_server(tickets, directory, build_planning(settings, tickets, directory))
