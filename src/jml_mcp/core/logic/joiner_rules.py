@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import date
 
 from jml_mcp.core.entities.config import Role, RoleMatrix
@@ -51,5 +52,5 @@ def resolve_joiner(
     codes += _date_codes(start, end, end_needed=spec is not None and spec.requires_end_date)
     if codes or not name or upn is None or not role or start is None:
         return tuple(ask(code) for code in codes)
-    display_name = " ".join(name.split())
+    display_name = " ".join(unicodedata.normalize("NFC", name).split())
     return Joiner(display_name=display_name, upn=upn, role=role, start_date=start, end_date=end)

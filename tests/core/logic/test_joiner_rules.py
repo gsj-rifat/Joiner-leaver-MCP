@@ -46,6 +46,12 @@ def test_complete_fields_and_a_free_name_give_the_person_to_plan_for() -> None:
     )
 
 
+def test_a_decomposed_umlaut_becomes_the_usual_single_letter() -> None:
+    """Both look the same to an approver, so they must also give the same plan hash."""
+    joiner = _resolve(person_name="Jo\u0308rg Muster")
+    assert isinstance(joiner, Joiner) and joiner.display_name == "Jörg Muster"
+
+
 def test_an_existing_account_is_never_planned_for() -> None:
     """`create_user` would answer ALREADY_DONE, and the groups would go to the wrong person."""
     taken = DirectoryAccount(upn=f"joerg.muster@{DOMAIN}", display_name="Jörg Muster")

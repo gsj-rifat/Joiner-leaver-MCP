@@ -5,6 +5,7 @@ from jml_mcp.core.logic.upn import is_valid_upn
 
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
 _NAME_PART = re.compile(r"[a-z]+(-[a-z]+)*", re.ASCII)
+_MAX_LENGTH = 200  # our own cap, not a limit of the directory
 
 
 def name_key(name: str) -> str:
@@ -15,6 +16,15 @@ def name_key(name: str) -> str:
     """
     folded = unicodedata.normalize("NFC", name).casefold().translate(_UMLAUTS)
     return " ".join(folded.split())
+
+
+def is_readable_name(name: str) -> bool:
+    """One line that looks to an approver exactly like what the directory will store.
+
+    No line break, no double or outer space, and no invisible or direction changing character.
+    """
+    single_line = " ".join(name.split())
+    return 0 < len(name) <= _MAX_LENGTH and name == single_line and name.isprintable()
 
 
 def account_upn(name: str, domain: str) -> str | None:
