@@ -20,7 +20,7 @@ LEAVER_ONLY = [
     (K.REMOVE_LICENSE, {"sku": "SKU-SALES"}, None),
 ]
 JOINER_ONLY = [
-    (K.CREATE_USER, {}, None),
+    (K.CREATE_USER, {"display_name": "Max Muster"}, None),
     (K.SET_USAGE_LOCATION, {"location": "DE"}, None),
     (K.ADD_GROUP, {"group": "Sales"}, "sales"),
     (K.ASSIGN_LICENSE, {"sku": "SKU-SALES"}, "sales"),

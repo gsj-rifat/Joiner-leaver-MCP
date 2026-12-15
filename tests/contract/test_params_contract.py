@@ -34,7 +34,9 @@ def run(
 @pytest.mark.parametrize(
     ("kind", "params"),
     [
+        (StepKind.CREATE_USER, {}),
         (StepKind.CREATE_USER, {"group": "Sales"}),
+        (StepKind.CREATE_USER, {"display_name": "Max Muster", "group": "Sales"}),
         (StepKind.DISABLE_USER, {"anything": "x"}),
         (StepKind.REVOKE_SESSIONS, {"anything": "x"}),
         (StepKind.ADD_GROUP, {}),
@@ -69,8 +71,47 @@ def test_a_step_without_params_is_fine_where_none_are_needed(
     make_step: StepFactory,
     make_approval: ApprovalFactory,
 ) -> None:
-    for kind in (StepKind.CREATE_USER, StepKind.DISABLE_USER, StepKind.REVOKE_SESSIONS):
+    for kind in (StepKind.DISABLE_USER, StepKind.REVOKE_SESSIONS):
         assert run(engine, make_plan, make_step, make_approval, kind, {}, role=None).allowed
+
+
+@pytest.mark.parametrize("name", ["Max Muster", "Jan-Luca Schröder", "André Dubois", "x" * 200])
+def test_a_clean_display_name_is_allowed(
+    engine: PolicyEngine,
+    make_plan: PlanFactory,
+    make_step: StepFactory,
+    make_approval: ApprovalFactory,
+    name: str,
+) -> None:
+    params = {"display_name": name}
+    kind = StepKind.CREATE_USER
+    assert run(engine, make_plan, make_step, make_approval, kind, params, role=None).allowed
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "",
+        " ",
+        " Max Muster",
+        "Max  Muster",
+        "Max\nMuster",
+        "Max\u00a0Muster",
+        "Max\u200bMuster",  # zero width space
+        "Max \u202eretsuM",  # reads right to left, so the approver sees another name
+        "x" * 201,
+    ],
+)
+def test_a_display_name_an_approver_cannot_read_as_it_is_gets_rejected(
+    engine: PolicyEngine,
+    make_plan: PlanFactory,
+    make_step: StepFactory,
+    make_approval: ApprovalFactory,
+    name: str,
+) -> None:
+    params = {"display_name": name}
+    decision = run(engine, make_plan, make_step, make_approval, StepKind.CREATE_USER, params)
+    assert codes(decision) == {Code.INVALID_PARAMS}
 
 
 @pytest.mark.parametrize("location", ["FR", "de", "DE ", "", "Germany"])

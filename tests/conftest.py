@@ -16,6 +16,8 @@ def make_step() -> StepFactory:
             "kind": kind,
             "target": USER,
         }
+        if kind is StepKind.CREATE_USER:
+            fields["params"] = {"display_name": "Max Muster"}
         return Step(**(fields | overrides))
 
     return _make
