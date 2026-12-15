@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 from jml_mcp.core.entities.plan import Step, StepKind
 from jml_mcp.core.entities.policy import PolicySettings, Violation, ViolationCode
+from jml_mcp.core.logic.person_name import is_readable_name
 from jml_mcp.core.logic.step_kinds import PARAM_KEY
 
 # Kinds whose value must be on a list the settings hold: (that list, code, message).
@@ -35,9 +36,15 @@ def shape_violations(step: Step) -> list[Violation]:
 
 
 def value_violations(step: Step, settings: PolicySettings) -> list[Violation]:
-    """The value of the param must be on its allowlist. Call only on a step with a valid shape."""
-    rule = _ALLOWED.get(step.kind)
+    """The value of the param must be on its allowlist, or be a readable name.
+
+    Call only on a step with a valid shape.
+    """
     key = PARAM_KEY.get(step.kind)
+    if step.kind is StepKind.CREATE_USER and not is_readable_name(step.params["display_name"]):
+        message = "display name is not one line of plain readable text"
+        return [Violation(code=ViolationCode.INVALID_PARAMS, message=message, step_id=step.id)]
+    rule = _ALLOWED.get(step.kind)
     if rule is None or key is None:
         return []
     allowed, code, message = rule

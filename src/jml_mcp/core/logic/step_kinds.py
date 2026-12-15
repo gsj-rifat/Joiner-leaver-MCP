@@ -8,6 +8,7 @@ GROUP_KINDS = frozenset({StepKind.ADD_GROUP, StepKind.REMOVE_GROUP})
 
 # The one param each kind takes. A kind that is not listed takes none.
 PARAM_KEY = {
+    StepKind.CREATE_USER: "display_name",
     StepKind.ADD_GROUP: "group",
     StepKind.REMOVE_GROUP: "group",
     StepKind.ASSIGN_LICENSE: "sku",

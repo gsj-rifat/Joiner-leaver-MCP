@@ -7,6 +7,7 @@ from jml_mcp.core.logic.step_kinds import PARAM_KEY
 
 # The kinds that take their one param as the argument, and the kinds that take none.
 _WITH_VALUE: dict[StepKind, Callable[[DirectoryWriter, str, str], Awaitable[ChangeResult]]] = {
+    StepKind.CREATE_USER: DirectoryWriter.create_user,
     StepKind.SET_USAGE_LOCATION: DirectoryWriter.set_usage_location,
     StepKind.ADD_GROUP: DirectoryWriter.add_group,
     StepKind.REMOVE_GROUP: DirectoryWriter.remove_group,
@@ -23,17 +24,8 @@ class BadStep(ValueError):
     """The step cannot be run as a directory call. This is a bug in the caller, not in the data."""
 
 
-async def apply_step(
-    writer: DirectoryWriter, step: Step, *, display_name: str | None = None
-) -> ChangeResult:
-    """Make the one directory call a step stands for. It checks no policy: the engine does that.
-
-    `create_user` needs a display name, and a plan step carries none, so the caller supplies it.
-    """
-    if step.kind is StepKind.CREATE_USER:
-        if display_name is None:
-            raise BadStep("create_user needs a display name")
-        return await writer.create_user(step.target, display_name)
+async def apply_step(writer: DirectoryWriter, step: Step) -> ChangeResult:
+    """Make the one directory call a step stands for. It checks no policy: the engine does that."""
     if step.kind in _WITHOUT_VALUE:
         return await _WITHOUT_VALUE[step.kind](writer, step.target)
     if step.kind not in _WITH_VALUE:
