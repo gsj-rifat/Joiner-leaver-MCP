@@ -1,8 +1,8 @@
 # Architecture
 
 Status: the core entities, plan hash and Python policy engine are implemented and tested. The LLM layer, the eval
-runner, the ticket, directory and plan store interfaces with in-memory versions, two read tools and the FastMCP server
-exist. The Jira and Graph adapters, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
+runner, the ticket, directory and plan store interfaces with in-memory versions, two read tools, two plan tools and the
+FastMCP server exist. The Jira and Graph adapters, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
 
 ## Layers
 
@@ -38,8 +38,8 @@ The run resumes from a persistent checkpoint, so a restart does not lose a pendi
 | `get_request(issue_key)` | read | Fetch one ticket: its request fields, and its text cleaned and size-capped. Built |
 | `check_user(upn)` | read | Current state in the directory: exists, enabled, usage location, groups, licences. Built, on the fake |
 | `search_runbook(query, k)` | read | Hybrid search over runbooks, with file and section citations |
-| `plan_joiner(issue_key)` | plan | Validated plan with steps. Stores the plan hash. Reversibility is shown, derived from each step kind |
-| `plan_leaver(issue_key)` | plan | Same for offboarding |
+| `plan_joiner(issue_key)` | plan | A stored plan that the policy accepts, with its hash and the reversibility of each step, or the questions to settle first. Built |
+| `plan_leaver(issue_key)` | plan | Same for offboarding, plus what policy keeps back. Built |
 | `execute_step(plan_id, step_id)` | write | Runs one step only if the plan is approved and the hash matches. Idempotent. Honours dry-run |
 | `rollback_step(plan_id, step_id)` | write | Undo for reversible steps, using `ROLLBACK_KIND`. A rollback only takes access away |
 | `get_audit(plan_id)` | read | Full event history |
@@ -140,7 +140,7 @@ A step target is a UPN for every kind except `create_subtask`, where it is the p
 Adding a group or a licence is bound by the role. Removing one is bound only by the company allowlist and the known
 licences, because taking access away is the safe direction and a leaver may hold groups outside their role row.
 
-Params per kind: `add_group` and `remove_group` take `group`, `assign_license` and `remove_license` take `sku`,
+Params per kind: `create_user` takes `display_name` (one readable line, ADR-014), `add_group` and `remove_group` take `group`, `assign_license` and `remove_license` take `sku`,
 `set_usage_location` takes `location`, `create_subtask` takes `topic`. The other kinds take none. A step with the wrong
 params gets `INVALID_PARAMS` and nothing else for its values, because they cannot be judged. The table lives in
 `core/logic/step_kinds.py` and the Rust engine must follow it.
@@ -255,7 +255,7 @@ Jira adapter will implement the same interface and is not built.
 provider, and runs the text through `clean_ticket_text` (drops control, format, unassigned and invisible filler
 characters, cuts the summary to 200 and the description to 8000 characters). Failures become short `ToolError`
 messages. The text fields in `fields` are cleaned the same way, put on one line and cut to 200 characters. That is for
-reading only: the plan rules will use the ticket from the provider, with the values as typed, and never a value the
+reading only: the plan tools use the ticket from the provider, with the values as typed, and never a value the
 agent passes back (ADR-013).
 
 `tools/read.py` also holds `check_user`. It returns a `UserCheck`: `account` (a `DirectoryAccount` or `null`) and `exists`,
@@ -265,8 +265,9 @@ account that is already there. A throttled lookup says how many seconds to wait.
 the directory is asked. The display name is cleaned like ticket text, put on one line and cut to 200 characters.
 Groups and licences are sorted, so the same state always reads the same.
 
-`server.py` builds the FastMCP app around a `TicketProvider` and a `DirectoryReader` and marks both tools read-only. It
-holds no logic, and it is given no writer.
+`server.py` builds the FastMCP app around a `TicketProvider`, a `DirectoryReader` and a `Planning` (see Plan tools). It
+marks the read tools read-only and the plan tools as not destructive. It holds no logic, and it is given no writer.
+`tools/errors.py` is the one place that turns provider errors into `ToolError` messages without their details.
 
 ## Directory access and dry run
 
@@ -290,7 +291,7 @@ implementation provides. Errors: `DirectoryNotFound`, `DirectoryConflict`, `Inva
 |---|---|---|
 | `InMemoryDirectory` | `adapters/graph/in_memory.py` | Stateful fake tenant. `fail_next(error)` injects a failure into the next call |
 | `DryRunDirectory` | `adapters/graph/dry_run.py` | Writer that holds only a reader. Records `planned` changes, never writes, never answers `applied`. Refuses a licence without a usage location unless this plan simulated one. One per plan. Does not check that a group or licence exists (ADR-011 amendment) |
-| `apply_step(writer, step, display_name=)` | `core/logic/step_dispatch.py` | One step becomes one call. It checks no policy. `create_subtask` is not a directory step |
+| `apply_step(writer, step)` | `core/logic/step_dispatch.py` | One step becomes one call. It checks no policy. `create_subtask` is not a directory step |
 | `build_accounts` | `core/logic/directory_seed.py` | Expands `config/demo_directory.yaml` people into accounts using the role matrix |
 | `build_directory(settings)` | `infrastructure/container.py` | The only place that reads `DRY_RUN`: true gives a new wrapper per plan, false the fake |
 
@@ -308,7 +309,7 @@ There is no inbound authentication yet, so the default binds to the local machin
 ## Who a plan is for
 
 Two pure functions turn the request fields into one certain person, or into every question the requester has to answer
-first (ADR-013). They do no I/O: the plan tools will do the lookup and pass the result in.
+first (ADR-013). They do no I/O: the plan tools do the lookup and pass the result in.
 
 | Function | Lookup it needs | Asks when |
 |---|---|---|
@@ -322,6 +323,32 @@ is optional for a leaver. All questions come back at once, as a `Question` with 
 (`blocked_groups`, `blocked_licenses`), so the plan can show the approver what a person has to handle.
 `account_upn` in `core/logic/person_name.py` is the account name rule. The evals use the same function.
 
+## Plan tools
+
+`tools/plan.py` holds `plan_joiner` and `plan_leaver`. Both take the ticket key and nothing else, so the agent cannot say
+who or which role a plan is for (ADR-013). `Planning` bundles what they need and is wired in `container.py`. It holds a
+directory reader, never a writer. Each call does the following:
+
+1. Read the ticket. A form of the other type is an error that names the right tool, because the caller made the mistake
+   and the requester should not be asked about it.
+2. Look the person up and run `resolve_joiner` or `resolve_leaver`. Any question ends the call: nothing is stored.
+3. Build the steps (`core/logic/plan_steps.py`), from the row of the role for a joiner and from what the account holds
+   for a leaver.
+4. Run `validate_plan`. A plan with a violation is an error that names the codes. It is neither stored nor shown.
+5. Save the plan and answer with it.
+
+The answer is a `PlanAnswer`: either `plan` or `questions`, never both. `plan` shows the stored steps with their
+reversibility, the plan id and hash, the dates of the form, and `not_removed_groups` and `not_removed_licenses`. The
+dates and the last two lists are information for the approver. They are not stored and not part of the hash.
+
+| Plan | Order |
+|---|---|
+| Joiner | Create the account, then location and groups. The licence waits for the location. The hardware sub-task waits for nothing |
+| Leaver | Disable the account, then sessions, groups and licences. A session revoked before that could be opened again. The device return is left out only when the stated role is known to have no hardware |
+
+Every call stores a new plan with a new id. The same request gives the same hash. `tests/evals/test_plan_tools.py` runs
+both tools on every eval ticket and compares the steps with the gold plans, which are derived by separate code.
+
 ## Plan store
 
 `core/interfaces/plans.py` defines `PlanStore`: `save(plan)` and `get(plan_id)`, both returning a `StoredPlan`. As with
@@ -332,9 +359,8 @@ the ticket provider, the public methods are concrete and an implementation only 
 - A stored plan is never replaced. A second save with the same id raises `PlanExists`, even with the same content.
 - `get` raises `PlanNotFound` for an unknown id, and `PlanCorrupted` when the record does not fit its id or its hash.
 
-Errors never carry the id or plan content. The store checks no policy: the plan tools must run the policy engine first.
-`adapters/store/in_memory.py` is the only version, and a restart loses its plans. It is not wired into the container yet,
-because no tool uses it. Recording the status of a step while a plan runs is not part of the interface yet. The
+Errors never carry the id or plan content. The store checks no policy: the plan tools run the policy engine first.
+`adapters/store/in_memory.py` is the only version, and a restart loses its plans. Recording the status of a step while a plan runs is not part of the interface yet. The
 executor needs it. Tests: `tests/contract/test_plan_store_contract.py` (every store) and
 `tests/core/test_plan_store.py` (the checks on load).
 

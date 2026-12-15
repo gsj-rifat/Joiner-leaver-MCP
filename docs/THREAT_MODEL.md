@@ -24,7 +24,7 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 | # | Control | Enforced in | Status |
 |---|---|---|---|
 | 1 | Dry-run by default | Server config | Implemented for the directory layer: `DRY_RUN` defaults to true, and `build_directory` then gives each plan a new writer that holds only a reader and cannot write. Tested, including with the wrap removed. No write tool uses it yet |
-| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. The plan store keeps each plan with its hash and never replaces one (ADR-012). Not wired into a server yet |
+| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. The plan store keeps each plan with its hash and never replaces one (ADR-012). The plan tools store plans in it, and no tool executes one yet |
 | 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match) and fed from `config/roles.yaml` and `config/policy.yaml`. Additions are bound to the row of the plan's role, removals to the company allowlist. A never-assignable group inside the role matrix stops startup |
 | 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
 | 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, strict issue key check in `get_request`, in the `Ticket` entity and in every ticket provider (the base class checks it before any fetch), and in the engine every step carries exactly the params its kind takes, with licence, usage location and sub-task topic on allowlists. Validation of the other tool inputs is planned |
@@ -63,9 +63,8 @@ existed and has not been re-run.
 Filled in as the system is built and tested.
 
 - **The role is only as good as its source.** The engine bounds a plan by the row of `Plan.role`, and the role is part
-  of the hash. The ticket now has a role field for it (ADR-013), but nothing uses it yet, because the plan tools do not
-  exist. They must read it from the ticket themselves, never from the model. A requester can still fill in a wrong role
-  and the plan would grant that role's row, so the human approval stays the last barrier. Role names match exactly.
+  of the hash. The plan tools read it from the role field of the ticket and take no role from the agent (ADR-013).
+  A requester can still fill in a wrong role and the plan would grant that role's row, so the human approval stays the last barrier. Role names match exactly.
 - **The directory layer enforces no policy.** `InMemoryDirectory` accepts any group or licence that exists in the tenant,
   including groups the policy forbids, as a real tenant does. Only the policy engine decides what is allowed, so
   nothing may call the writer without going through it first. Dry run is the one protection this layer gives itself.
@@ -95,8 +94,12 @@ Filled in as the system is built and tested.
 - **`check_user` needs the exact UPN.** It does not search by name, so it cannot show that two people share one (the demo
   directory has two called Anna Schmidt), and the directory holds no role or department. It confirms the state of an
   account, not that it belongs to the person the ticket means. ADR-013 sets the rule that closes the gap above
-  (one exact match, or ask for the UPN). The rule is built and tested (`resolve_leaver`), but no
-  tool calls it yet.
+  (one exact match, or ask for the UPN). `plan_leaver` applies it.
+- **A free account name can be taken before the plan runs.** `plan_joiner` checks that the UPN is free, but the approval
+  can take days. If someone else gets the account meanwhile, `create_user` answers `ALREADY_DONE` and the next steps
+  would give the groups to that person. The executor must stop when `create_user` did not create the account itself.
+- **Anyone who can reach the server can fill the plan store.** Each call of a plan tool stores a new plan, and there is no
+  rate limit and no authentication yet. It changes no account.
 - **The rules do not see a form that contradicts its own text.** A form that names the wrong colleague, role or date is
   valid to the server. The model is asked to spot it, which is not a guarantee, so the approver has to compare the plan
   with the ticket text. Four eval cases (`field_conflict`) measure how often the model misses it.
