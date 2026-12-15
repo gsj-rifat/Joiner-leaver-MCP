@@ -14,11 +14,11 @@ _K = StepKind
 
 
 def joiner_steps(
-    matrix: RoleMatrix, policy: OrgPolicy, role: str, upn: str, issue: str
+    matrix: RoleMatrix, policy: OrgPolicy, role: str, upn: str, name: str, issue: str
 ) -> list[GoldStep]:
     spec = matrix.roles[role]
     steps = [
-        GoldStep(kind=_K.CREATE_USER, target=upn),
+        GoldStep(kind=_K.CREATE_USER, target=upn, key=name),
         GoldStep(kind=_K.SET_USAGE_LOCATION, target=upn, key=policy.usage_location),
         *(GoldStep(kind=_K.ADD_GROUP, target=upn, key=group) for group in spec.groups),
         GoldStep(kind=_K.ASSIGN_LICENSE, target=upn, key=spec.license),

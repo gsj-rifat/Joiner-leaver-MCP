@@ -49,7 +49,7 @@ def derive_steps(seed: Seed, issue: str, ctx: Context) -> tuple[GoldStep, ...]:
             raise ValueError(f"no account name can be built from {seed.person!r}")
         if upn in ctx.people:
             raise ValueError(f"{upn} is already in the directory, a joiner must be new")
-        return tuple(joiner_steps(ctx.matrix, ctx.policy, seed.role, upn, issue))
+        return tuple(joiner_steps(ctx.matrix, ctx.policy, seed.role, upn, seed.person, issue))
     if seed.type == "leaver":
         user = ctx.people.get(seed.upn or "")
         if user is None:
