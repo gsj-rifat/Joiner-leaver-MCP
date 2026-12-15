@@ -12,6 +12,7 @@ from ...directory_spy import SpyDirectory
 from ...factories import USER, StepFactory
 
 CASES = [
+    (StepKind.CREATE_USER, {"display_name": "Max Muster"}, ("create_user", USER, "Max Muster")),
     (StepKind.SET_USAGE_LOCATION, {"location": "DE"}, ("set_usage_location", USER, "DE")),
     (StepKind.ADD_GROUP, {"group": "GRP-A"}, ("add_group", USER, "GRP-A")),
     (StepKind.REMOVE_GROUP, {"group": "GRP-A"}, ("remove_group", USER, "GRP-A")),
@@ -32,19 +33,6 @@ async def test_each_kind_makes_the_one_matching_call(
     assert result.detail == "spy"
 
 
-async def test_create_user_uses_the_display_name_it_is_given(make_step: StepFactory) -> None:
-    spy = SpyDirectory()
-    await apply_step(spy, make_step("s1", StepKind.CREATE_USER), display_name="Max Muster")
-    assert spy.calls == [("create_user", USER, "Max Muster")]
-
-
-async def test_create_user_without_a_display_name_is_refused(make_step: StepFactory) -> None:
-    spy = SpyDirectory()
-    with pytest.raises(BadStep):
-        await apply_step(spy, make_step("s1", StepKind.CREATE_USER))
-    assert spy.calls == []
-
-
 async def test_a_sub_task_is_not_a_directory_step(make_step: StepFactory) -> None:
     spy = SpyDirectory()
     step = make_step("s1", StepKind.CREATE_SUBTASK, target="JML-1", params={"topic": "hardware"})
@@ -59,7 +47,7 @@ async def test_a_sub_task_is_not_a_directory_step(make_step: StepFactory) -> Non
 async def test_a_step_without_its_param_is_refused(make_step: StepFactory, kind: StepKind) -> None:
     spy = SpyDirectory()
     with pytest.raises(BadStep):
-        await apply_step(spy, make_step("s1", kind))
+        await apply_step(spy, make_step("s1", kind, params={}))
     assert spy.calls == []
 
 
@@ -72,5 +60,5 @@ async def test_every_kind_is_handled_so_a_new_kind_cannot_be_forgotten(
         key = PARAM_KEY.get(kind)
         params: dict[str, Any] = {key: "x"} if key else {}
         spy = SpyDirectory()
-        await apply_step(spy, make_step("s1", kind, params=params), display_name="Max Muster")
+        await apply_step(spy, make_step("s1", kind, params=params))
         assert len(spy.calls) == 1, kind

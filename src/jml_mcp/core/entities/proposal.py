@@ -11,7 +11,8 @@ class ProposalOutcome(StrEnum):
 
 
 class ProposedStep(FrozenModel):
-    """One step as a planner suggests it. `key` is the group, licence, location or sub-task topic.
+    """One step as a planner suggests it. `key` is the one param of its kind, for example the group,
+    the licence or the full name of a new person.
 
     Every field is required, because the JSON schema is sent to the LLM and optional fields make
     its constrained decoding less reliable.

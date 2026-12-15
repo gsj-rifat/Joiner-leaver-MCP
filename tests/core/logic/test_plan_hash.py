@@ -129,6 +129,14 @@ def test_golden_vector_pins_the_algorithm() -> None:
     assert plan_hash(plan) == expected
 
 
+def test_another_display_name_is_another_plan(
+    make_plan: PlanFactory, make_step: StepFactory
+) -> None:
+    """The approver sees the name, so nobody can change it after the approval."""
+    renamed = make_step(params={"display_name": "Max Mustermann"})
+    assert plan_hash(make_plan()) != plan_hash(make_plan(steps=(renamed,)))
+
+
 def test_idempotency_key_is_stable_and_specific() -> None:
     assert idempotency_key("h1", "s1") == idempotency_key("h1", "s1")
     assert idempotency_key("h1", "s1") != idempotency_key("h1", "s2")
