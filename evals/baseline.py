@@ -28,7 +28,7 @@ even when the text has the answer, or if the text contradicts a field.
 an account. Say so in message and give no steps.
 
 Each step has kind, target and key. The kinds are:
-- create_user: target is the account name. key is null.
+- create_user: target is the account name. key is the person's full name.
 - set_usage_location: target is the account name. key is the country code.
 - add_group, remove_group: target is the account name. key is the group.
 - assign_license, remove_license: target is the account name. key is the licence.

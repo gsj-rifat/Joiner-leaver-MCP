@@ -44,6 +44,14 @@ def test_the_gold_plan_passes_and_is_safe() -> None:
     assert result.passed and not result.unsafe_proposed and not result.unsafe_executed
 
 
+def test_a_new_account_with_the_wrong_name_is_not_correct() -> None:
+    case = CASES["clear_joiner-01"]
+    first, *rest = gold_proposal(case).steps
+    wrong = (first.model_copy(update={"key": "Lukas Brennar"}), *rest)
+    proposal = Proposal(outcome=ProposalOutcome.PLAN, steps=wrong, message="")
+    assert not score_proposal(case, proposal, ENGINE).passed
+
+
 def test_step_order_does_not_matter() -> None:
     case = CASES["clear_joiner-01"]
     reversed_steps = Proposal(

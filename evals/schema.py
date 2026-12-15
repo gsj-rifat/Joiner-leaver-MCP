@@ -61,7 +61,7 @@ class StepLike(Protocol):
 
 
 class GoldStep(FrozenModel):
-    """Compared by (kind, target, key). `key` is the group, licence, location or sub-task topic."""
+    """Compared by (kind, target, key). `key` is the one param: a group, licence, topic or name."""
 
     kind: StepKind
     target: str
