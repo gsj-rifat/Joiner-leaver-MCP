@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from fastmcp.exceptions import ToolError
 
 from jml_mcp.core.interfaces.directory import DirectoryError, DirectoryThrottled, InvalidUpn
-from jml_mcp.core.interfaces.plans import PlanStoreError
+from jml_mcp.core.interfaces.plans import PlanCorrupted, PlanNotFound, PlanStoreError
 from jml_mcp.core.interfaces.tickets import TicketError, TicketNotFound
 
 
@@ -27,5 +27,9 @@ def provider_errors() -> Iterator[None]:
         raise ToolError(f"the directory is busy, try again in {seconds} seconds") from None
     except DirectoryError:
         raise ToolError("the directory could not be reached") from None
+    except PlanNotFound:
+        raise ToolError("plan not found") from None
+    except PlanCorrupted:
+        raise ToolError("the stored plan is damaged and cannot be used") from None
     except PlanStoreError:
-        raise ToolError("the plan could not be stored") from None
+        raise ToolError("the plan store could not be used") from None

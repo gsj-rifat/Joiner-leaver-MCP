@@ -198,7 +198,7 @@ class _Failing:
         ("tickets", TicketError("token abc"), "ticket system could not be reached"),
         ("directory", DirectoryError("token abc"), "directory could not be reached"),
         ("directory", DirectoryThrottled(1.2), "try again in 2 seconds"),
-        ("plans", PlanStoreError("token abc"), "plan could not be stored"),
+        ("plans", PlanStoreError("token abc"), "plan store could not be used"),
     ],
 )
 async def test_a_failure_is_an_error_without_its_details(
