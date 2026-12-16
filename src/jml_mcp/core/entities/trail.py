@@ -1,0 +1,29 @@
+from datetime import datetime
+
+from pydantic import Field
+
+from .base import FrozenModel
+
+
+class StatusChange(FrozenModel):
+    """One move of the ticket, from its history: who moved it, when, and to which status."""
+
+    at: datetime
+    author_id: str = Field(min_length=1)
+    to_status: str = Field(min_length=1)
+
+
+class PlanPost(FrozenModel):
+    """A plan this server showed on the ticket. Nobody else can create one."""
+
+    at: datetime
+    plan_id: str = Field(min_length=1)
+    plan_hash: str = Field(min_length=1)
+
+
+class TicketTrail(FrozenModel):
+    """Everything on a ticket that decides about an approval. The order of the lists is not
+    relied on, only the times are."""
+
+    status_changes: tuple[StatusChange, ...] = ()
+    plan_posts: tuple[PlanPost, ...] = ()
