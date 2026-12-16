@@ -21,6 +21,7 @@ class ViolationCode(StrEnum):
     TOPIC_NOT_ALLOWED = "TOPIC_NOT_ALLOWED"
     INVALID_PARAMS = "INVALID_PARAMS"
     KIND_NOT_IN_PLAN_TYPE = "KIND_NOT_IN_PLAN_TYPE"
+    TOO_EARLY = "TOO_EARLY"
 
 
 class PolicyMode(StrEnum):
@@ -61,6 +62,7 @@ class PolicySettings(FrozenModel):
     allowed_approvers: frozenset[str]
     group_allowlist: frozenset[str]
     upn_domain: str = Field(min_length=1)
+    hold_period_days: int = Field(ge=0)  # no default: a forgotten value must not mean no hold
     role_grants: dict[str, RoleGrant] = Field(default_factory=dict)
     usage_locations: frozenset[str] = frozenset()
     subtask_topics: frozenset[str] = frozenset()

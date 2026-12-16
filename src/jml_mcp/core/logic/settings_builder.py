@@ -24,6 +24,7 @@ def build_policy_settings(
         usage_locations=frozenset({policy.usage_location}),
         subtask_topics=frozenset(policy.subtask_topics),
         upn_domain=policy.upn_domain,
+        hold_period_days=policy.hold_period_days,
         dry_run=dry_run,
         approved_status=policy.approved_status,
     )

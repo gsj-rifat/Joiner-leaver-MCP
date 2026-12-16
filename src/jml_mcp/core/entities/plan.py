@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from graphlib import CycleError, TopologicalSorter
 from types import MappingProxyType
@@ -58,8 +58,18 @@ class Plan(FrozenModel):
     issue_key: str = Field(min_length=1)
     type: RequestType
     role: str | None = Field(default=None, min_length=1)  # set by the server, part of the hash
+    start_date: date | None = None  # first working day, required for a joiner
+    end_date: date | None = None  # last working day, required for a leaver
     steps: tuple[Step, ...]
     created_at: datetime
+
+    @model_validator(mode="after")
+    def _has_its_day(self) -> Self:
+        """Without the day nothing could tell that a step runs too early."""
+        needed = "start_date" if self.type is RequestType.JOINER else "end_date"
+        if getattr(self, needed) is None:
+            raise ValueError(f"a {self.type} plan needs {needed}")
+        return self
 
     @model_validator(mode="after")
     def _check_step_graph(self) -> Self:
