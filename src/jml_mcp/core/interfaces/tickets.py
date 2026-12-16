@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
 
+from jml_mcp.core.entities.plan import StoredPlan
 from jml_mcp.core.entities.ticket import Ticket
+from jml_mcp.core.entities.trail import TicketTrail
 from jml_mcp.core.logic.issue_key import is_valid_issue_key
 
 
@@ -28,3 +30,37 @@ class TicketProvider(ABC):
     @abstractmethod
     async def _fetch_ticket(self, issue_key: str) -> Ticket:
         """Fetch a ticket by a key that is known to be well formed."""
+
+
+class ApprovalTrail(ABC):
+    """Shows plans on tickets, and reads back what decides about an approval.
+
+    It has no way to change a status, so nothing built on it can approve. As above, the key is
+    checked here and an implementation only provides the two methods with an underscore.
+    """
+
+    async def post_plan(self, stored: StoredPlan, text: str) -> None:
+        """Show the plan on its own ticket. The key comes from the plan, never from a caller."""
+        plan = stored.plan
+        if not is_valid_issue_key(plan.issue_key):
+            raise TicketNotFound("not a valid issue key")
+        await self._add_plan(plan.issue_key, plan.plan_id, stored.plan_hash, text)
+
+    async def get_trail(self, issue_key: str) -> TicketTrail:
+        """Return the whole trail, or raise. A cut-off one could hide that an approval ended."""
+        if not is_valid_issue_key(issue_key):
+            raise TicketNotFound("not a valid issue key")
+        return await self._fetch_trail(issue_key)
+
+    @abstractmethod
+    async def _add_plan(self, issue_key: str, plan_id: str, plan_hash: str, text: str) -> None:
+        """Add the text to the ticket so that `_fetch_trail` finds the plan again."""
+
+    @abstractmethod
+    async def _fetch_trail(self, issue_key: str) -> TicketTrail:
+        """Only plans that the server's own account posted, unedited, may be returned. A comment
+        by anyone else that looks like a plan is not one."""
+
+
+class TicketSystem(TicketProvider, ApprovalTrail):
+    """Both sides in one, because one system holds the tickets and their history."""
