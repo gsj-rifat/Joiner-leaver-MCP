@@ -24,7 +24,7 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 | # | Control | Enforced in | Status |
 |---|---|---|---|
 | 1 | Dry-run by default | Server config | Implemented for the directory layer: `DRY_RUN` defaults to true, and `build_directory` then gives each plan a new writer that holds only a reader and cannot write. Tested, including with the wrap removed. No write tool uses it yet |
-| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. The plan store keeps each plan with its hash and never replaces one (ADR-012). The plan tools store plans in it, and no tool executes one yet |
+| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. The plan store keeps each plan with its hash and never replaces one (ADR-012). The approval is read from the ticket's own history (ADR-016). No tool executes a plan yet |
 | 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match) and fed from `config/roles.yaml` and `config/policy.yaml`. Additions are bound to the row of the plan's role, removals to the company allowlist. A never-assignable group inside the role matrix stops startup |
 | 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
 | 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, strict issue key check in `get_request`, in the `Ticket` entity and in every ticket provider (the base class checks it before any fetch), and in the engine every step carries exactly the params its kind takes, with licence, usage location and sub-task topic on allowlists. Validation of the other tool inputs is planned |
@@ -103,6 +103,12 @@ Filled in as the system is built and tested.
 - **The rules do not see a form that contradicts its own text.** A form that names the wrong colleague, role or date is
   valid to the server. The model is asked to spot it, which is not a guarantee, so the approver has to compare the plan
   with the ticket text. Four eval cases (`field_conflict`) measure how often the model misses it.
+- **The approver may not have read the newest plan.** If a second plan is posted seconds before the approver clicks, the
+  approval covers it. Both plans come from the server's rules and the ticket form, never from the agent, so they differ
+  only if the form or the account changed in between.
+- **The requester is whoever the ticket names as reporter now.** Jira may let people change the reporter. Someone who is
+  an allowed approver could then hide that they opened the request themselves. The real adapter should use the creator or
+  the history as well. To check when a Jira site exists.
 - **Timing is checked in whole days.** The engine refuses a leaver step before the last working day and the licence step
   before the hold period is over (`TOO_EARLY`, ADR-015). It does not know the hour, so a plan may run from midnight of the
   last day. The executor must pass the date of the company's time zone, from the server's clock and never from the agent.

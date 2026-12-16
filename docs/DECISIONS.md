@@ -134,6 +134,13 @@ See [HOME.md](HOME.md) for the overview.
 - **Alternatives:** Let the executor or the agent wait (the rule would sit outside the engine and its contract tests); store a date in every step (repeats what follows from the kind, and a wrong one would need its own check); read the date from the ticket when the plan runs (it can be edited after the approval).
 - **Consequences:** The canonical JSON has two more keys, so the golden hash vector was recomputed. `check_execute` has a new required argument, also for the Rust engine. The hold period comes from the settings and is not in the hash, so changing it moves the licence step of plans that are already approved. A new last day needs a new plan and a new approval. The eval gold plans are all checked on one fixed day, because the evals measure who and what, not when.
 
+## ADR-016: The approval is read from the ticket, and covers the plan that was shown on it
+
+- **Decision:** The server posts the plan on the ticket itself, with its hash. An approval is the latest move of the ticket to the approved status, and it covers the newest plan that was on the ticket before that move. A plan posted later voids it. The agent passes in a plan id and nothing else, and no interface can change a status.
+- **Context:** The policy engine already compares the approved hash with the plan, but nothing said where that hash comes from. The approver can only approve what they saw.
+- **Alternatives:** Let the agent post the plan (it could show one plan and store another); let the approver type the hash (nobody checks 64 characters by eye); keep the older approval when a newer plan is posted (two plans could then run for one request).
+- **Consequences:** After an approval a changed plan needs the ticket to be moved back, posted on and approved again. Posting a plan writes to the ticket even in dry run, and the comment then says so. For the real adapter: only comments by the server's own account that were never edited may count, and the whole history has to be read, every page of it. How Jira shows edits, paginates the history and orders a comment and a move within the same second is unverified.
+
 ## Open decisions
 
 - How the initial password reaches the new employee.

@@ -1,8 +1,8 @@
 # Architecture
 
 Status: the core entities, plan hash and Python policy engine are implemented and tested. The LLM layer, the eval
-runner, the ticket, directory and plan store interfaces with in-memory versions, two read tools, two plan tools and the
-FastMCP server exist. The Jira and Graph adapters, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
+runner, the ticket, directory and plan store interfaces with in-memory versions, the read, plan and approval tools and
+the FastMCP server exist. The Jira and Graph adapters, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
 
 ## Layers
 
@@ -40,6 +40,8 @@ The run resumes from a persistent checkpoint, so a restart does not lose a pendi
 | `search_runbook(query, k)` | read | Hybrid search over runbooks, with file and section citations |
 | `plan_joiner(issue_key)` | plan | A stored plan that the policy accepts, with its hash and the reversibility of each step, or the questions to settle first. Built |
 | `plan_leaver(issue_key)` | plan | Same for offboarding, plus what policy keeps back. Built |
+| `post_plan(plan_id)` | approval | Shows the stored plan on its ticket, in the server's own words. Approves nothing. Built, on the fake |
+| `check_approval(plan_id)` | read | Whether the plan is approved, by whom and when, or every reason why not. Built, on the fake |
 | `execute_step(plan_id, step_id)` | write | Runs one step only if the plan is approved and the hash matches. Idempotent. Honours dry-run |
 | `rollback_step(plan_id, step_id)` | write | Undo for reversible steps, using `ROLLBACK_KIND`. A rollback only takes access away |
 | `get_audit(plan_id)` | read | Full event history |
@@ -109,6 +111,7 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | `Ticket` | `issue_key`, `summary`, `description`, `status`, `reporter_id`, `created`, `fields` |
 | `TicketFields` | `request_type`, `person_name`, `role`, `start_date`, `end_date`, `upn`. What the requester filled in, all optional. Blank text is `None`, other text is kept exactly as typed. Untrusted: the plan rules check it (ADR-013) |
 | `StoredPlan` | `plan`, `plan_hash`. The hash is computed by the store when the plan is saved, never supplied by a caller |
+| `TicketTrail` | `status_changes` (`at`, `author_id`, `to_status`), `plan_posts` (`at`, `plan_id`, `plan_hash`). What decides about an approval, read from the ticket |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
 | `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `hold_period_days` (required), `dry_run` (default true), `approved_status` (default "Approved") |
@@ -364,6 +367,29 @@ the first day it may run (see Timing).
 
 Every call stores a new plan with a new id. The same request gives the same hash. `tests/evals/test_plan_tools.py` runs
 both tools on every eval ticket and compares the steps with the gold plans, which are derived by separate code.
+
+## Approval
+
+A person approves by moving the ticket to the approved status. The server reads that from the ticket and takes no part
+of it from the agent (ADR-016).
+
+1. `post_plan` puts the plan on its ticket as a comment. `core/logic/plan_text.py` builds the text from the stored plan:
+   every step with its value and first day, the role, the dates, what policy keeps back, the hash, and a dry-run notice.
+   Posting the newest plan again adds nothing. A ticket that is already approved takes no new plan.
+2. A person moves the ticket. No tool and no interface can do that.
+3. `check_approval` reads the trail. `read_approval` (`core/logic/approval_reader.py`) finds the approval, and the policy
+   engine judges it: allowed approver, not the requester, hash of the stored plan.
+
+`read_approval` finds an approval only when all of this holds. Anything unclear is no approval:
+
+- The ticket is in the approved status, and its latest move in the history went there.
+- A plan was on the ticket before that move. The newest one before it is the approved plan.
+- No plan was posted at the same moment or later.
+
+`ApprovalTrail` (`core/interfaces/tickets.py`) is the interface behind it: `post_plan` and `get_trail`. It cannot change a
+status. An implementation may return only plans that the server's own account posted. `TicketSystem` joins it with
+`TicketProvider`, because one system holds both. On the fake, `set_status` plays the person. It is not part of any
+interface, so with the running server a plan can be posted and checked but not approved.
 
 ## Plan store
 
