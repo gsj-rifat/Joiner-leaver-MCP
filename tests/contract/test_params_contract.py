@@ -6,7 +6,7 @@ from jml_mcp.core.entities.plan import StepKind
 from jml_mcp.core.entities.policy import PolicyDecision, ViolationCode
 from jml_mcp.core.interfaces.policy import PolicyEngine
 
-from ..factories import REQUESTER, ApprovalFactory, PlanFactory, StepFactory, plan_type_for
+from ..factories import REQUESTER, TODAY, ApprovalFactory, PlanFactory, StepFactory, plan_type_for
 
 Code = ViolationCode
 
@@ -26,7 +26,7 @@ def run(
 ) -> PolicyDecision:
     step = make_step("s1", kind, params=params)
     plan = make_plan(steps=(step,), type=plan_type_for(kind), role=role)
-    decision = engine.check_execute(plan, "s1", make_approval(plan), REQUESTER)
+    decision = engine.check_execute(plan, "s1", make_approval(plan), REQUESTER, TODAY)
     assert {v.code for v in engine.validate_plan(plan)} == codes(decision)
     return decision
 

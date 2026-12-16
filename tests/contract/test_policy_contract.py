@@ -15,6 +15,7 @@ from jml_mcp.core.interfaces.policy import PolicyEngine
 from ..factories import (
     APPROVER,
     REQUESTER,
+    TODAY,
     ApprovalFactory,
     EngineFactory,
     PlanFactory,
@@ -32,7 +33,7 @@ def codes(decision: PolicyDecision) -> set[ViolationCode]:
 def test_approved_step_is_allowed(
     engine: PolicyEngine, plan: Plan, make_approval: ApprovalFactory
 ) -> None:
-    decision = engine.check_execute(plan, "s1", make_approval(plan), REQUESTER)
+    decision = engine.check_execute(plan, "s1", make_approval(plan), REQUESTER, TODAY)
     assert decision.allowed
     assert decision.violations == ()
 
@@ -41,7 +42,8 @@ def test_dry_run_is_the_default_mode(
     engine: PolicyEngine, plan: Plan, make_approval: ApprovalFactory
 ) -> None:
     assert (
-        engine.check_execute(plan, "s1", make_approval(plan), REQUESTER).mode is PolicyMode.DRY_RUN
+        engine.check_execute(plan, "s1", make_approval(plan), REQUESTER, TODAY).mode
+        is PolicyMode.DRY_RUN
     )
 
 
@@ -52,14 +54,17 @@ def test_live_mode_needs_explicit_settings(
     make_approval: ApprovalFactory,
 ) -> None:
     live = engine_factory(settings.model_copy(update={"dry_run": False}))
-    assert live.check_execute(plan, "s1", make_approval(plan), REQUESTER).mode is PolicyMode.LIVE
+    assert (
+        live.check_execute(plan, "s1", make_approval(plan), REQUESTER, TODAY).mode
+        is PolicyMode.LIVE
+    )
 
 
 def test_dry_run_still_enforces_every_rule(
     engine: PolicyEngine, plan: Plan, make_approval: ApprovalFactory
 ) -> None:
     approval = make_approval(plan, ticket_status="In review")
-    decision = engine.check_execute(plan, "s1", approval, REQUESTER)
+    decision = engine.check_execute(plan, "s1", approval, REQUESTER, TODAY)
     assert decision.mode is PolicyMode.DRY_RUN
     assert not decision.allowed
 
@@ -81,7 +86,7 @@ def test_approval_record_violations(
     override: dict[str, str],
     expected: ViolationCode,
 ) -> None:
-    decision = engine.check_execute(plan, "s1", make_approval(plan, **override), REQUESTER)
+    decision = engine.check_execute(plan, "s1", make_approval(plan, **override), REQUESTER, TODAY)
     assert codes(decision) == {expected}
 
 
@@ -89,14 +94,14 @@ def test_approval_record_violations(
 def test_self_approval_is_caught_despite_case_and_whitespace(
     engine: PolicyEngine, plan: Plan, make_approval: ApprovalFactory, requester: str
 ) -> None:
-    decision = engine.check_execute(plan, "s1", make_approval(plan), requester)
+    decision = engine.check_execute(plan, "s1", make_approval(plan), requester, TODAY)
     assert codes(decision) == {Code.SELF_APPROVAL}
 
 
 def test_unknown_step_is_rejected(
     engine: PolicyEngine, plan: Plan, make_approval: ApprovalFactory
 ) -> None:
-    decision = engine.check_execute(plan, "nope", make_approval(plan), REQUESTER)
+    decision = engine.check_execute(plan, "nope", make_approval(plan), REQUESTER, TODAY)
     assert codes(decision) == {Code.UNKNOWN_STEP}
 
 
@@ -115,7 +120,7 @@ def test_plan_edited_after_approval_changes_the_hash(
         steps=(*plan.steps, make_step("s3", StepKind.ASSIGN_LICENSE)), role=plan.role
     )
     for edited in (retargeted, extended):
-        assert codes(engine.check_execute(edited, "s1", approval, REQUESTER)) == {
+        assert codes(engine.check_execute(edited, "s1", approval, REQUESTER, TODAY)) == {
             Code.HASH_MISMATCH
         }
 
@@ -126,7 +131,7 @@ def test_execution_progress_does_not_invalidate_approval(
     approval = make_approval(plan)
     s1_done = plan.steps[0].model_copy(update={"status": StepStatus.DONE})
     progressed = make_plan(steps=(s1_done, plan.steps[1]), role=plan.role)
-    assert engine.check_execute(progressed, "s2", approval, REQUESTER).allowed
+    assert engine.check_execute(progressed, "s2", approval, REQUESTER, TODAY).allowed
 
 
 @pytest.mark.parametrize("status", [StepStatus.PENDING, StepStatus.FAILED, StepStatus.ROLLED_BACK])
@@ -140,7 +145,9 @@ def test_unfinished_dependency_blocks_the_step(
     first = make_step("s1", status=status)
     second = make_step("s2", StepKind.ADD_GROUP, params={"group": "Sales"}, depends_on=("s1",))
     blocked_plan = make_plan(steps=(first, second), role="sales")
-    decision = engine.check_execute(blocked_plan, "s2", make_approval(blocked_plan), REQUESTER)
+    decision = engine.check_execute(
+        blocked_plan, "s2", make_approval(blocked_plan), REQUESTER, TODAY
+    )
     assert codes(decision) == {Code.DEPENDENCY_NOT_DONE}
 
 
@@ -159,7 +166,7 @@ def test_groups_outside_the_allowlist_are_rejected(
 ) -> None:
     step = make_step("s1", kind, params={"group": group})
     risky = make_plan(steps=(step,), type=plan_type_for(kind), role="sales")
-    decision = engine.check_execute(risky, "s1", make_approval(risky), REQUESTER)
+    decision = engine.check_execute(risky, "s1", make_approval(risky), REQUESTER, TODAY)
     assert codes(decision) == {Code.GROUP_NOT_ALLOWED}
     assert decision.violations[0].step_id == "s1"
 
@@ -171,7 +178,7 @@ def test_group_step_without_a_group_has_invalid_params(
     make_approval: ApprovalFactory,
 ) -> None:
     bare = make_plan(steps=(make_step("s1", StepKind.ADD_GROUP),), role="sales")
-    decision = engine.check_execute(bare, "s1", make_approval(bare), REQUESTER)
+    decision = engine.check_execute(bare, "s1", make_approval(bare), REQUESTER, TODAY)
     assert codes(decision) == {Code.INVALID_PARAMS}
 
 
@@ -188,7 +195,7 @@ def test_targets_outside_the_test_domain_are_rejected(
 ) -> None:
     step = make_step("s1", StepKind.DISABLE_USER, target=target)
     foreign = make_plan(steps=(step,), type=RequestType.LEAVER)
-    decision = engine.check_execute(foreign, "s1", make_approval(foreign), REQUESTER)
+    decision = engine.check_execute(foreign, "s1", make_approval(foreign), REQUESTER, TODAY)
     assert codes(decision) == {Code.INVALID_UPN}
 
 
@@ -203,7 +210,7 @@ def test_subtask_target_is_an_issue_key_not_a_upn(
             make_step("s1", StepKind.CREATE_SUBTASK, target="JML-1", params={"topic": "hardware"}),
         )
     )
-    assert engine.check_execute(subtask, "s1", make_approval(subtask), REQUESTER).allowed
+    assert engine.check_execute(subtask, "s1", make_approval(subtask), REQUESTER, TODAY).allowed
 
 
 def test_every_violation_is_reported(
@@ -212,7 +219,7 @@ def test_every_violation_is_reported(
     approval = make_approval(
         plan, ticket_status="In review", approver_id="acc-stranger", approved_hash="0" * 64
     )
-    decision = engine.check_execute(plan, "s1", approval, REQUESTER)
+    decision = engine.check_execute(plan, "s1", approval, REQUESTER, TODAY)
     assert codes(decision) == {Code.NOT_APPROVED, Code.APPROVER_NOT_ALLOWED, Code.HASH_MISMATCH}
 
 

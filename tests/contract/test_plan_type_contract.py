@@ -7,7 +7,7 @@ from jml_mcp.core.entities.policy import ViolationCode
 from jml_mcp.core.entities.request import RequestType
 from jml_mcp.core.interfaces.policy import PolicyEngine
 
-from ..factories import REQUESTER, ApprovalFactory, PlanFactory, StepFactory
+from ..factories import REQUESTER, TODAY, ApprovalFactory, PlanFactory, StepFactory
 
 K = StepKind
 WRONG = ViolationCode.KIND_NOT_IN_PLAN_TYPE
@@ -57,7 +57,7 @@ def test_a_kind_outside_the_plan_type_is_rejected_even_when_approved(
     plan = one_step_plan(make_plan, make_step, plan_type, kind, params, role)
     found = engine.validate_plan(plan)
     assert [(v.code, v.step_id) for v in found] == [(WRONG, "s1")]
-    decision = engine.check_execute(plan, "s1", make_approval(plan), REQUESTER)
+    decision = engine.check_execute(plan, "s1", make_approval(plan), REQUESTER, TODAY)
     assert [(v.code, v.step_id) for v in decision.violations] == [(WRONG, "s1")]
 
 
@@ -78,7 +78,7 @@ def test_a_kind_inside_the_plan_type_is_allowed(
 ) -> None:
     plan = one_step_plan(make_plan, make_step, plan_type, kind, params, role)
     assert engine.validate_plan(plan) == ()
-    assert engine.check_execute(plan, "s1", make_approval(plan), REQUESTER).allowed
+    assert engine.check_execute(plan, "s1", make_approval(plan), REQUESTER, TODAY).allowed
 
 
 @pytest.mark.parametrize("plan_type", list(RequestType))
