@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from jml_mcp.core.entities.policy import (
     PolicyDecision,
@@ -28,6 +29,7 @@ def test_violation_codes_match_the_design() -> None:
         "TOPIC_NOT_ALLOWED",
         "INVALID_PARAMS",
         "KIND_NOT_IN_PLAN_TYPE",
+        "TOO_EARLY",
     }
 
 
@@ -44,7 +46,10 @@ def test_decision_with_a_violation_is_denied() -> None:
 
 def test_settings_default_to_dry_run() -> None:
     settings = PolicySettings(
-        allowed_approvers=frozenset(), group_allowlist=frozenset(), upn_domain="test.example.com"
+        allowed_approvers=frozenset(),
+        group_allowlist=frozenset(),
+        upn_domain="test.example.com",
+        hold_period_days=30,
     )
     assert settings.dry_run is True
     assert settings.approved_status == "Approved"
@@ -52,14 +57,20 @@ def test_settings_default_to_dry_run() -> None:
 
 def test_settings_grant_no_role_by_default() -> None:
     settings = PolicySettings(
-        allowed_approvers=frozenset(), group_allowlist=frozenset(), upn_domain="test.example.com"
+        allowed_approvers=frozenset(),
+        group_allowlist=frozenset(),
+        upn_domain="test.example.com",
+        hold_period_days=30,
     )
     assert settings.role_grants == {}
 
 
 def test_settings_allow_no_location_topic_or_licence_by_default() -> None:
     settings = PolicySettings(
-        allowed_approvers=frozenset(), group_allowlist=frozenset(), upn_domain="test.example.com"
+        allowed_approvers=frozenset(),
+        group_allowlist=frozenset(),
+        upn_domain="test.example.com",
+        hold_period_days=30,
     )
     assert settings.usage_locations == frozenset()
     assert settings.subtask_topics == frozenset()
@@ -71,6 +82,7 @@ def test_the_licences_are_the_ones_the_roles_grant() -> None:
         allowed_approvers=frozenset(),
         group_allowlist=frozenset(),
         upn_domain="test.example.com",
+        hold_period_days=30,
         role_grants={
             "a": RoleGrant(groups=frozenset({"G"}), license="SKU-A"),
             "b": RoleGrant(groups=frozenset({"G"}), license="SKU-B"),
@@ -87,3 +99,10 @@ def test_a_role_grant_holds_groups_and_a_licence() -> None:
 def test_policy_engine_is_abstract() -> None:
     with pytest.raises(TypeError):
         PolicyEngine()  # type: ignore[abstract]
+
+
+def test_settings_need_a_hold_period_so_a_forgotten_one_cannot_mean_none() -> None:
+    with pytest.raises(ValidationError, match="hold_period_days"):
+        PolicySettings.model_validate(
+            {"allowed_approvers": [], "group_allowlist": [], "upn_domain": "test.example.com"}
+        )
