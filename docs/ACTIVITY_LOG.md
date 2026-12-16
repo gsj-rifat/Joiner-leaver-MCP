@@ -52,6 +52,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-22 | Display name as a param of `create_user` and in the plan hash (ADR-014) |
 | 2026-12-22 | `plan_joiner` and `plan_leaver`: a stored plan the policy accepts, or questions. Checked against the gold plan of every eval ticket and over HTTP (1190 tests) |
 | 2026-12-22 | Dates in the plan and its hash, `TOO_EARLY` in the policy engine, golden vector recomputed (ADR-015, 1208 tests) |
+| 2026-12-22 | Approval step on the fake ticket system: `post_plan`, `check_approval`, the approval read from the ticket history (ADR-016, 1263 tests) |
 
 ## Planned order
 
@@ -78,7 +79,8 @@ on the ticket and in the demo tickets, and the directory reader has the exact na
 have the fields and new cases.
 Done (2026-12-22): `plan_joiner` and `plan_leaver`, with the display name (ADR-014) and the
 dates (ADR-015) in the plan. The engine refuses a leaver step before its day.
-Next, in this order: approval through a Jira transition on the fake ticket system, then `search_runbook`.
+Done (2026-12-22): the approval step on the fake ticket system (ADR-016).
+Next: `search_runbook`. The executor needs the open points under Tech debt first.
 
 ## Tech debt
 
@@ -91,7 +93,9 @@ Next, in this order: approval through a Jira transition on the fake ticket syste
 - There is no rollback tool yet. When it exists, it must use `ROLLBACK_KIND` and undo only steps the executor recorded as applied.
 - In the evals the plan type is inferred from the first step (`disable_user` first means leaver), because eval cases do not store a type. So a proposal for the wrong type that starts with the right kind is scored by its forbidden steps, not by `KIND_NOT_IN_PLAN_TYPE`. In the server the type will come from the tool (`plan_joiner` or `plan_leaver`).
 - Before the executor: it must stop when `create_user` answers `ALREADY_DONE`, or a joiner's groups go to someone else.
-- What policy keeps back (`not_removed_groups`) is in the answer of the plan tool only. It is not stored, so the approval comment has to be built from the same answer or it must be stored too.
+- The approval comment is English only, like the questions. What policy keeps back is looked up again when the plan is posted, so it can differ from the answer of `plan_leaver`.
+- Decide before the real Jira adapter: whether posting a plan is allowed while `DRY_RUN` is on. On the fake it is, with a notice in the comment.
+- Nobody can approve on the fake while the server runs, so the demo stops at `check_approval`.
 - Before the executor: the initial password is undesigned (see the open decisions in [DECISIONS.md](DECISIONS.md)). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.
