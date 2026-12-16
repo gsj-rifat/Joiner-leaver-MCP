@@ -91,6 +91,21 @@ async def test_the_wired_app_plans_the_demo_tickets(tool: str, key: str, upn: st
     assert result.structured_content["plan"]["steps"][0]["target"] == f"{upn}@test.example.com"
 
 
+async def test_the_wired_app_posts_a_plan_that_then_waits_for_a_person() -> None:
+    """Shows that the plan tools and the approval tools share one store and one ticket system."""
+    app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
+    async with Client(app) as client:
+        planned = await client.call_tool("plan_leaver", {"issue_key": "HR-102"})
+        assert planned.structured_content is not None
+        plan_id = {"plan_id": planned.structured_content["plan"]["plan_id"]}
+        posted = await client.call_tool("post_plan", plan_id)
+        checked = await client.call_tool("check_approval", plan_id)
+    assert posted.structured_content is not None and checked.structured_content is not None
+    assert posted.structured_content["issue_key"] == "HR-102"
+    assert checked.structured_content["approved"] is False
+    assert checked.structured_content["reasons"][0]["code"] == "NOT_APPROVED"
+
+
 async def test_the_wired_app_reads_the_demo_directory() -> None:
     app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
     async with Client(app) as client:
