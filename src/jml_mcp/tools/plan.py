@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastmcp.exceptions import ToolError
@@ -23,6 +23,7 @@ from jml_mcp.core.logic.leaver_rules import leaver_removals, resolve_leaver
 from jml_mcp.core.logic.person_name import account_upn
 from jml_mcp.core.logic.plan_steps import joiner_steps, leaver_steps
 from jml_mcp.core.logic.step_kinds import ROLLBACK_KIND
+from jml_mcp.core.logic.timing_rules import earliest_day
 from jml_mcp.tools.errors import provider_errors
 from jml_mcp.tools.read import checked_key
 
@@ -52,14 +53,20 @@ async def _ticket_for(planning: Planning, issue_key: str, wanted: RequestType) -
 
 
 async def _store(
-    planning: Planning, ticket: Ticket, kind: RequestType, role: str | None, steps: tuple[Step, ...]
+    planning: Planning, ticket: Ticket, person: Joiner | Leaver, steps: tuple[Step, ...]
 ) -> StoredPlan:
     """Save the plan, but only if the policy engine finds nothing wrong with it."""
+    if isinstance(person, Joiner):
+        kind, start, end = RequestType.JOINER, person.start_date, person.end_date
+    else:
+        kind, start, end = RequestType.LEAVER, None, person.last_day
     plan = Plan(
         plan_id=planning.new_id(),
         issue_key=ticket.issue_key,
         type=kind,
-        role=role,
+        role=person.role,
+        start_date=start,
+        end_date=end,
         steps=steps,
         created_at=planning.now(),
     )
@@ -70,19 +77,21 @@ async def _store(
     return await planning.plans.save(plan)
 
 
-def _draft(
-    stored: StoredPlan, start: date | None, end: date | None, removals: Removals
-) -> PlanDraft:
+def _draft(planning: Planning, stored: StoredPlan, removals: Removals) -> PlanDraft:
     plan = stored.plan
     return PlanDraft(
         plan_id=plan.plan_id,
         plan_hash=stored.plan_hash,
         type=plan.type,
         role=plan.role,
-        start_date=start,
-        end_date=end,
+        start_date=plan.start_date,
+        end_date=plan.end_date,
         steps=tuple(
-            DraftStep(**step.model_dump(exclude={"status"}), reversible=step.kind in ROLLBACK_KIND)
+            DraftStep(
+                **step.model_dump(exclude={"status"}),
+                reversible=step.kind in ROLLBACK_KIND,
+                not_before=earliest_day(step, plan, planning.settings),
+            )
             for step in plan.steps
         ),
         not_removed_groups=removals.blocked_groups,
@@ -102,8 +111,8 @@ async def plan_joiner(planning: Planning, issue_key: str) -> PlanAnswer:
             return PlanAnswer(issue_key=ticket.issue_key, questions=joiner)
         role, location = matrix.roles[joiner.role], planning.policy.usage_location
         steps = joiner_steps(joiner, role, location, ticket.issue_key)
-        stored = await _store(planning, ticket, RequestType.JOINER, joiner.role, steps)
-    draft = _draft(stored, joiner.start_date, joiner.end_date, Removals())
+        stored = await _store(planning, ticket, joiner, steps)
+    draft = _draft(planning, stored, Removals())
     return PlanAnswer(issue_key=ticket.issue_key, plan=draft)
 
 
@@ -119,6 +128,6 @@ async def plan_leaver(planning: Planning, issue_key: str) -> PlanAnswer:
         removals = leaver_removals(leaver.account, planning.settings)
         role = planning.matrix.roles[leaver.role] if leaver.role else None
         steps = leaver_steps(leaver, removals, role, ticket.issue_key)
-        stored = await _store(planning, ticket, RequestType.LEAVER, leaver.role, steps)
-    draft = _draft(stored, None, leaver.last_day, removals)
+        stored = await _store(planning, ticket, leaver, steps)
+    draft = _draft(planning, stored, removals)
     return PlanAnswer(issue_key=ticket.issue_key, plan=draft)

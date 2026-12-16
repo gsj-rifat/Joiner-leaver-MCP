@@ -62,7 +62,8 @@ def build_server(
     async def plan_leaver_tool(issue_key: str) -> PlanAnswer:
         """Build and store the plan for a leaver ticket. It disables and removes nothing.
 
-        The steps come from what the account really holds. `not_removed_groups` and
+        The steps come from what the account really holds. `not_before` is the first day a step may
+        run, also after the approval. `not_removed_groups` and
         `not_removed_licenses` are what policy keeps back: show them to the approver. If `plan` is
         null, the requester has to answer `questions` on the ticket first. Never answer them
         yourself. Compare the plan with the ticket text, and ask the requester if they contradict.

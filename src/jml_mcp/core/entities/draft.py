@@ -19,12 +19,13 @@ class DraftStep(FrozenModel):
     params: Mapping[str, str]
     depends_on: tuple[str, ...]
     reversible: bool
+    not_before: date | None  # None: may run as soon as the plan is approved
 
 
 class PlanDraft(FrozenModel):
     """A stored plan that waits for approval, plus what an approver should know about it.
 
-    The dates and the `not_removed` lists are information only. They are not part of the hash.
+    The `not_removed` lists are information only. They are not stored and not part of the hash.
     """
 
     plan_id: str
