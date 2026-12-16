@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from datetime import date
 
 from jml_mcp.core.entities.approval import ApprovalRecord
 from jml_mcp.core.entities.plan import Plan
@@ -18,6 +19,14 @@ class PolicyEngine(ABC):
 
     @abstractmethod
     def check_execute(
-        self, plan: Plan, step_id: str, approval: ApprovalRecord, requester_id: str
+        self,
+        plan: Plan,
+        step_id: str,
+        approval: ApprovalRecord,
+        requester_id: str,
+        today: date,
     ) -> PolicyDecision:
-        """Decide whether one step may run now. Evaluates every rule and reports all violations."""
+        """Decide whether one step may run now. Evaluates every rule and reports all violations.
+
+        `today` is the date where the company is, from the server's clock and never from a caller.
+        """

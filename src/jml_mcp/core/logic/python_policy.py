@@ -1,3 +1,5 @@
+from datetime import date
+
 from jml_mcp.core.entities.approval import ApprovalRecord
 from jml_mcp.core.entities.plan import Plan
 from jml_mcp.core.entities.policy import (
@@ -11,6 +13,7 @@ from jml_mcp.core.interfaces.policy import PolicyEngine
 from jml_mcp.core.logic.approval_rules import approval_violations
 from jml_mcp.core.logic.plan_hash import plan_hash
 from jml_mcp.core.logic.step_rules import dependency_violations, static_violations
+from jml_mcp.core.logic.timing_rules import timing_violations
 
 
 class PythonPolicyEngine(PolicyEngine):
@@ -27,7 +30,12 @@ class PythonPolicyEngine(PolicyEngine):
         )
 
     def check_execute(
-        self, plan: Plan, step_id: str, approval: ApprovalRecord, requester_id: str
+        self,
+        plan: Plan,
+        step_id: str,
+        approval: ApprovalRecord,
+        requester_id: str,
+        today: date,
     ) -> PolicyDecision:
         found = approval_violations(approval, requester_id, self._settings)
         if approval.approved_hash != plan_hash(plan):
@@ -40,5 +48,6 @@ class PythonPolicyEngine(PolicyEngine):
         else:
             found += static_violations(step, plan, self._settings)
             found += dependency_violations(plan, step)
+            found += timing_violations(step, plan, self._settings, today)
         mode = PolicyMode.DRY_RUN if self._settings.dry_run else PolicyMode.LIVE
         return PolicyDecision(mode=mode, violations=tuple(found))
