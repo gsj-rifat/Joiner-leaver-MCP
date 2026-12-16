@@ -5,9 +5,10 @@ from datetime import UTC, datetime
 from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
 from jml_mcp.core.entities.config import OrgPolicy, Role, RoleMatrix
 from jml_mcp.core.interfaces.directory import DirectoryReader
-from jml_mcp.core.interfaces.tickets import TicketProvider
+from jml_mcp.core.interfaces.tickets import TicketProvider, TicketSystem
 from jml_mcp.core.logic.python_policy import PythonPolicyEngine
 from jml_mcp.core.logic.settings_builder import build_policy_settings
+from jml_mcp.tools.approval import Approvals
 from jml_mcp.tools.plan import Planning
 
 from .factories import DOMAIN
@@ -37,4 +38,15 @@ def make_planning(tickets: TicketProvider, directory: DirectoryReader) -> Planni
         policy=POLICY,
         settings=SETTINGS,
         now=lambda: NOW,
+    )
+
+
+def make_approvals(planning: Planning, tickets: TicketSystem) -> Approvals:
+    """Shares the plan store and the engine with the plan tools, as the container does."""
+    return Approvals(
+        tickets=tickets,
+        directory=planning.directory,
+        plans=planning.plans,
+        engine=planning.engine,
+        settings=planning.settings,
     )
