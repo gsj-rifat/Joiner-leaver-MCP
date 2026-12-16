@@ -45,3 +45,8 @@ def clean_ticket_text(text: str, limit: int) -> str:
     if limit <= len(_MARK):
         return cleaned[:limit]
     return cleaned[: limit - len(_MARK)] + _MARK
+
+
+def one_line(text: str, limit: int) -> str:
+    """Cleaned text on a single line, so it cannot pretend to be a line of its own."""
+    return " ".join(clean_ticket_text(text, limit).split())
