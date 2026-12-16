@@ -127,10 +127,17 @@ See [HOME.md](HOME.md) for the overview.
 - **Alternatives:** Read it from the ticket when the plan runs (the ticket can be edited after the approval); derive it from the account name (umlauts and capitals are lost).
 - **Consequences:** Every joiner plan has another hash than before. No real plan existed. The way the hash is computed did not change, so the golden vector stays. The eval gold plans carry the name as the key of `create_user`, and a planner has to give it exactly. A name that contains invisible or direction changing characters is rejected, because the approver would read something else than what gets stored.
 
+## ADR-015: The dates are part of the plan, and the engine refuses a step that is too early
+
+- **Decision:** `Plan` carries `start_date` and `end_date` from the ticket form, covered by the hash. A joiner plan cannot exist without a start date, a leaver plan not without the last working day. `check_execute` takes `today` and answers `TOO_EARLY` for a leaver step before its first day: the last working day for the account, sessions and groups, and the hold period later for the licence.
+- **Context:** An approval can come weeks before the last day. Without a date an approved plan could have run at once, locked the person out and removed the licence without the hold period.
+- **Alternatives:** Let the executor or the agent wait (the rule would sit outside the engine and its contract tests); store a date in every step (repeats what follows from the kind, and a wrong one would need its own check); read the date from the ticket when the plan runs (it can be edited after the approval).
+- **Consequences:** The canonical JSON has two more keys, so the golden hash vector was recomputed. `check_execute` has a new required argument, also for the Rust engine. The hold period comes from the settings and is not in the hash, so changing it moves the licence step of plans that are already approved. A new last day needs a new plan and a new approval. The eval gold plans are all checked on one fixed day, because the evals measure who and what, not when.
+
 ## Open decisions
 
 - How the initial password reaches the new employee.
-- Whether a plan carries the start date or the last working day, so that the executor can refuse to run it too early.
+- The time of day for a leaver. The engine works with whole days, so a leaver plan may run from midnight of the last working day, which could lock the person out before their shift.
 - Hosted database for plans, audit and checkpoints (start with SQLite locally).
 - Jira plan and project type. Verify plan limits before relying on automation features.
 - Entra: confirm that the tenant allows user creation, disabling, direct licence assignment and session revocation through Graph.

@@ -90,7 +90,7 @@ All checks are evaluated, so a denial lists every violation. Every decision, all
 flowchart TD
     In["Execute request<br/>plan, step id, approval, requester"] --> A["1. Approval state<br/>NOT_APPROVED<br/>APPROVER_NOT_ALLOWED<br/>SELF_APPROVAL"]
     A --> B["2. Plan integrity<br/>HASH_MISMATCH<br/>UNKNOWN_STEP"]
-    B --> C["3. Step safety<br/>KIND_NOT_IN_PLAN_TYPE<br/>INVALID_UPN<br/>GROUP_NOT_ALLOWED<br/>DEPENDENCY_NOT_DONE"]
+    B --> C["3. Step safety<br/>KIND_NOT_IN_PLAN_TYPE<br/>INVALID_UPN<br/>GROUP_NOT_ALLOWED<br/>DEPENDENCY_NOT_DONE<br/>TOO_EARLY"]
     C -->|all pass| OK["Allowed<br/>dry-run or live mode"]
     C -->|any check failed| NO["Denied<br/>returns all violations"]
     OK --> Audit["Audit event written<br/>every decision, with its reason"]
@@ -105,13 +105,13 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 |---|---|
 | `Request` | `issue_key`, `type` (joiner, leaver), `person_name`, `upn`, `role`, `manager_upn`, `start_date`, `end_date`, `requester_id`, `raw_text` |
 | `Step` | `id`, `kind`, `target`, `params` (a read-only copy, so a step cannot change after it was hashed), `depends_on`, `status` (pending, done, failed, rolled_back) |
-| `Plan` | `plan_id`, `issue_key`, `type`, `role`, `steps`, `created_at`. `role` is set by the server from the ticket or directory, never by the agent, and it is part of the hash. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
+| `Plan` | `plan_id`, `issue_key`, `type`, `role`, `start_date` (required for a joiner), `end_date` (the last working day, required for a leaver), `steps`, `created_at`. `role` is set by the server from the ticket or directory, never by the agent, and it is part of the hash. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
 | `Ticket` | `issue_key`, `summary`, `description`, `status`, `reporter_id`, `created`, `fields` |
 | `TicketFields` | `request_type`, `person_name`, `role`, `start_date`, `end_date`, `upn`. What the requester filled in, all optional. Blank text is `None`, other text is kept exactly as typed. Untrusted: the plan rules check it (ADR-013) |
 | `StoredPlan` | `plan`, `plan_hash`. The hash is computed by the store when the plan is saved, never supplied by a caller |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
-| `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `dry_run` (default true), `approved_status` (default "Approved") |
+| `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `hold_period_days` (required), `dry_run` (default true), `approved_status` (default "Approved") |
 | `PolicyDecision` | `mode` (dry_run, live), `violations`. `allowed` is derived: true only when there are no violations |
 
 A step target is a UPN for every kind except `create_subtask`, where it is the parent issue key. `add_group` and
@@ -136,6 +136,7 @@ A step target is a UPN for every kind except `create_subtask`, where it is the p
 | `TOPIC_NOT_ALLOWED` | The sub-task topic is not in `subtask_topics` from `policy.yaml` |
 | `INVALID_PARAMS` | The step has missing or extra params. Each kind takes exactly one key (see below), or none |
 | `KIND_NOT_IN_PLAN_TYPE` | The step kind does not belong to the plan's type, for example `disable_user` in a joiner plan |
+| `TOO_EARLY` | The step may not run yet: before the last working day, or for a licence before the hold period is over |
 
 Adding a group or a licence is bound by the role. Removing one is bound only by the company allowlist and the known
 licences, because taking access away is the safe direction and a leaver may hold groups outside their role row.
@@ -157,10 +158,24 @@ away again: `create_user` to `disable_user`, `add_group` to `remove_group`, `ass
 other kind is irreversible, so a rollback can never give access back, and an offboarding can never be undone into
 an enabled account. The planned rollback tool must undo only steps the executor recorded as applied.
 
+### Timing
+
+An approved step can still be too early. `earliest_day` in `core/logic/timing_rules.py` derives the first day from the step
+kind and the plan's `end_date`, and `check_execute` answers `TOO_EARLY` before it. The Rust engine must follow this table.
+
+| Step | First day |
+|---|---|
+| `disable_user`, `revoke_sessions`, `remove_group` | The last working day |
+| `remove_license` | The last working day plus `hold_period_days` from `config/policy.yaml` |
+| `create_subtask` and every step of a joiner plan | None. A joiner account is prepared before the start date and stays disabled (ADR-011) |
+
+`today` is an argument of `check_execute`, so the engine stays pure. The executor must pass the date where the company is,
+from the server's clock.
+
 ### Plan hash
 
 SHA-256, as lowercase hex, of the canonical JSON of the plan content: sorted keys, separators `,` and `:` without
-spaces, UTF-8 without `\u` escapes. Included: `issue_key`, `type`, `role` (`null` when there is none) and the ordered `steps` with `depends_on`, `id`,
+spaces, UTF-8 without `\u` escapes. Included: `issue_key`, `type`, `role`, `start_date`, `end_date` (dates as ISO text, each `null` when there is none) and the ordered `steps` with `depends_on`, `id`,
 `kind`, `params`, `target`. Left out: `plan_id`, `created_at` and each step's `status`.
 A literal plan with its exact canonical text and expected hash is pinned in `tests/core/logic/test_plan_hash.py`.
 The Rust engine must reproduce it byte for byte.
@@ -339,7 +354,8 @@ directory reader, never a writer. Each call does the following:
 
 The answer is a `PlanAnswer`: either `plan` or `questions`, never both. `plan` shows the stored steps with their
 reversibility, the plan id and hash, the dates of the form, and `not_removed_groups` and `not_removed_licenses`. The
-dates and the last two lists are information for the approver. They are not stored and not part of the hash.
+last two lists are information for the approver. They are not stored and not part of the hash. `not_before` on a step is
+the first day it may run (see Timing).
 
 | Plan | Order |
 |---|---|

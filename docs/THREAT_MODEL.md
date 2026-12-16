@@ -103,9 +103,9 @@ Filled in as the system is built and tested.
 - **The rules do not see a form that contradicts its own text.** A form that names the wrong colleague, role or date is
   valid to the server. The model is asked to spot it, which is not a guarantee, so the approver has to compare the plan
   with the ticket text. Four eval cases (`field_conflict`) measure how often the model misses it.
-- **Nothing holds a leaver plan back until the last day.** The rules require the date, but neither the plan nor the policy
-  engine knows it. An executor that ran the plan right after the approval would lock the person out early, and would
-  remove the licence without the hold period of 30 days. This must be settled before the executor exists.
+- **Timing is checked in whole days.** The engine refuses a leaver step before the last working day and the licence step
+  before the hold period is over (`TOO_EARLY`, ADR-015). It does not know the hour, so a plan may run from midnight of the
+  last day. The executor must pass the date of the company's time zone, from the server's clock and never from the agent.
 - **A namesake with a different display name is not found.** The name search is exact, so if one of two people is stored
   as `Anna Schmidt (Sales)`, a search for `Anna Schmidt` finds only the other. The role check of ADR-013 and the human
   approval are what is left to notice it. The demo directory has no such names, a real tenant may.
