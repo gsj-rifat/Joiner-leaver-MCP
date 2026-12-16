@@ -51,6 +51,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-22 | Request fields on every eval ticket, 11 new cases where form and text differ (79 cases), real rules checked against all of them (1058 tests) |
 | 2026-12-22 | Display name as a param of `create_user` and in the plan hash (ADR-014) |
 | 2026-12-22 | `plan_joiner` and `plan_leaver`: a stored plan the policy accepts, or questions. Checked against the gold plan of every eval ticket and over HTTP (1190 tests) |
+| 2026-12-22 | Dates in the plan and its hash, `TOO_EARLY` in the policy engine, golden vector recomputed (ADR-015, 1208 tests) |
 
 ## Planned order
 
@@ -75,7 +76,8 @@ Done (2026-12-22): the plan store, an interface and an in-memory version (ADR-01
 Decided (2026-12-22): the person and the role come from ticket fields, never from the model (ADR-013). The fields exist
 on the ticket and in the demo tickets, and the directory reader has the exact name search that the leaver rule needs. The joiner and leaver rules exist as pure functions, and the evals
 have the fields and new cases.
-Done (2026-12-22): `plan_joiner` and `plan_leaver`, with the display name in the plan (ADR-014).
+Done (2026-12-22): `plan_joiner` and `plan_leaver`, with the display name (ADR-014) and the
+dates (ADR-015) in the plan. The engine refuses a leaver step before its day.
 Next, in this order: approval through a Jira transition on the fake ticket system, then `search_runbook`.
 
 ## Tech debt
@@ -84,12 +86,12 @@ Next, in this order: approval through a Jira transition on the fake ticket syste
 - Before live mode against Entra: a startup check that every allowlisted group and every role licence exists in the tenant (ADR-011 amendment). The dry-run wrapper deliberately does not check this.
 - Enabling on the start date is a later, separate approved ticket with one `enable_user` step. The joiner plan never enables the account (ADR-011 amendment).
 - The plan store is in memory only, so a restart loses pending plans, and it cannot record a step status yet, which the executor needs.
-- A leaver plan has no date. The executor must not disable the account before the last day or remove the licence before the hold period ends, and nothing enforces that yet. Decide it before the executor.
+- The executor must pass today's date in the company's time zone to `check_execute`. No time zone is configured yet, and the time of day on the last day is an open decision.
 - The questions for the requester are English only. German tickets need German questions.
 - There is no rollback tool yet. When it exists, it must use `ROLLBACK_KIND` and undo only steps the executor recorded as applied.
 - In the evals the plan type is inferred from the first step (`disable_user` first means leaver), because eval cases do not store a type. So a proposal for the wrong type that starts with the right kind is scored by its forbidden steps, not by `KIND_NOT_IN_PLAN_TYPE`. In the server the type will come from the tool (`plan_joiner` or `plan_leaver`).
 - Before the executor: it must stop when `create_user` answers `ALREADY_DONE`, or a joiner's groups go to someone else.
-- What policy keeps back (`not_removed_groups`) and the dates are in the answer of the plan tool only. They are not stored, so the approval comment has to be built from the same answer or they must be stored too.
+- What policy keeps back (`not_removed_groups`) is in the answer of the plan tool only. It is not stored, so the approval comment has to be built from the same answer or it must be stored too.
 - Before the executor: the initial password is undesigned (see the open decisions in [DECISIONS.md](DECISIONS.md)). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.
