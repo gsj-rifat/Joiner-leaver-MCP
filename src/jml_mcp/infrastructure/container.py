@@ -15,12 +15,13 @@ from jml_mcp.adapters.llm.gemini import GeminiClient
 from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
 from jml_mcp.core.interfaces.directory import Directory, DirectoryReader
 from jml_mcp.core.interfaces.llm import LLMClient
-from jml_mcp.core.interfaces.tickets import TicketProvider
+from jml_mcp.core.interfaces.tickets import TicketProvider, TicketSystem
 from jml_mcp.core.logic.directory_seed import build_accounts
 from jml_mcp.core.logic.python_policy import PythonPolicyEngine
 from jml_mcp.core.logic.settings_builder import ConfigError, build_policy_settings
 from jml_mcp.infrastructure.config import Settings
 from jml_mcp.server import build_server
+from jml_mcp.tools.approval import Approvals
 from jml_mcp.tools.plan import Planning
 
 
@@ -34,7 +35,7 @@ def build_llm_client(settings: Settings) -> LLMClient:
     )
 
 
-def build_ticket_provider(settings: Settings) -> TicketProvider:
+def build_ticket_provider(settings: Settings) -> TicketSystem:
     return InMemoryTicketProvider(load_tickets(settings.config_dir / "demo_tickets.yaml"))
 
 
@@ -76,4 +77,13 @@ def build_planning(
 
 def build_app(settings: Settings) -> FastMCP:
     tickets, directory = build_ticket_provider(settings), build_directory(settings).reader
-    return build_server(tickets, directory, build_planning(settings, tickets, directory))
+    planning = build_planning(settings, tickets, directory)
+    # One store and one engine for both, so an approval is held against the plan that was stored.
+    approvals = Approvals(
+        tickets=tickets,
+        directory=directory,
+        plans=planning.plans,
+        engine=planning.engine,
+        settings=planning.settings,
+    )
+    return build_server(tickets, directory, planning, approvals)
