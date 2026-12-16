@@ -34,6 +34,7 @@ def test_settings_carry_policy_values() -> None:
     assert settings.group_allowlist == {"GRP-A", "GRP-B", "GRP-All"}
     assert settings.upn_domain == "test.example.com"
     assert settings.approved_status == "Approved"
+    assert settings.hold_period_days == 30
 
 
 def test_settings_grant_each_role_exactly_its_own_groups_and_licence() -> None:

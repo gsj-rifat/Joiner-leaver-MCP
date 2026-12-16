@@ -72,7 +72,8 @@ async def test_a_joiner_plan_is_stored_and_shown_as_it_is_stored() -> None:
     assert [(s.id, s.kind, s.target, dict(s.params)) for s in stored.plan.steps] == [
         (s.id, s.kind, s.target, dict(s.params)) for s in draft.steps
     ]
-    assert draft.start_date == date(2027, 2, 1) and draft.end_date is None
+    assert draft.start_date == stored.plan.start_date == date(2027, 2, 1)
+    assert draft.end_date is None and stored.plan.end_date is None
     assert draft.steps[0].params == {"display_name": "Lena Neu"}
 
 
@@ -83,6 +84,25 @@ async def test_a_leaver_plan_shows_what_policy_keeps_back() -> None:
     assert {"GRP-Staff", "GRP-Sales", "SKU-A"} <= removed
     assert not {"GRP-Secret", "SKU-Z"} & removed
     assert (draft.not_removed_groups, draft.not_removed_licenses) == (("GRP-Secret",), ("SKU-Z",))
+
+
+async def test_a_leaver_step_shows_the_first_day_it_may_run() -> None:
+    planning = _planning(LEAVER)
+    draft = (await plan_leaver(planning, "HR-1")).plan
+    assert draft is not None
+    assert (await planning.plans.get(draft.plan_id)).plan.end_date == date(2027, 1, 31)
+    days = {step.kind: step.not_before for step in draft.steps}
+    assert days[StepKind.DISABLE_USER] == days[StepKind.REMOVE_GROUP] == date(2027, 1, 31)
+    assert days[StepKind.REMOVE_LICENSE] == date(2027, 3, 2)
+    assert days[StepKind.CREATE_SUBTASK] is None
+
+
+async def test_the_end_date_of_a_contractor_is_kept_in_the_plan() -> None:
+    planning = _planning(JOINER | {"end_date": "2027-06-30"})
+    draft = (await plan_joiner(planning, "HR-1")).plan
+    assert draft is not None and draft.end_date == date(2027, 6, 30)
+    assert (await planning.plans.get(draft.plan_id)).plan.end_date == date(2027, 6, 30)
+    assert not any(step.not_before for step in draft.steps)
 
 
 async def test_each_step_says_whether_it_can_be_rolled_back() -> None:
