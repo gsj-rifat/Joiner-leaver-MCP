@@ -1,7 +1,7 @@
 """Shared constants and type aliases for tests. The fixtures that use them live in conftest.py."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from jml_mcp.core.entities.approval import ApprovalRecord
 from jml_mcp.core.entities.plan import Plan, Step, StepKind
@@ -15,6 +15,9 @@ APPROVER = "acc-approver"
 REQUESTER = "acc-requester"
 CREATED_AT = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
 APPROVED_AT = datetime(2026, 12, 10, 10, 0, tzinfo=UTC)
+START_DATE = date(2027, 1, 4)
+LAST_DAY = date(2027, 1, 31)
+TODAY = date(2027, 6, 1)  # late enough for every step of a leaver plan, the hold period included
 
 StepFactory = Callable[..., Step]
 PlanFactory = Callable[..., Plan]

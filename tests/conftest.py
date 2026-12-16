@@ -5,7 +5,7 @@ import pytest
 from jml_mcp.core.entities.plan import Plan, Step, StepKind
 from jml_mcp.core.entities.request import RequestType
 
-from .factories import CREATED_AT, USER, PlanFactory, StepFactory
+from .factories import CREATED_AT, LAST_DAY, START_DATE, USER, PlanFactory, StepFactory
 
 
 @pytest.fixture
@@ -31,6 +31,8 @@ def make_plan(make_step: StepFactory) -> PlanFactory:
             "issue_key": "JML-1",
             "type": RequestType.JOINER,
             "steps": steps if steps is not None else (make_step(),),
+            "start_date": START_DATE,
+            "end_date": LAST_DAY,
             "created_at": CREATED_AT,
         }
         return Plan(**(fields | overrides))

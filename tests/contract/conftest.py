@@ -36,6 +36,7 @@ def settings() -> PolicySettings:
         allowed_approvers=frozenset({APPROVER}),
         group_allowlist=frozenset({"Sales", "Accounting"}),
         upn_domain=DOMAIN,
+        hold_period_days=30,
         usage_locations=frozenset({"DE"}),
         subtask_topics=frozenset({"hardware", "mailbox_handover"}),
         role_grants={
