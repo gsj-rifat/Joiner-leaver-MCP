@@ -1,5 +1,5 @@
 import hashlib
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from pydantic import ValidationError
@@ -74,6 +74,13 @@ def test_role_changes_hash(make_plan: PlanFactory) -> None:
     assert accounting != plan_hash(make_plan())
 
 
+@pytest.mark.parametrize("field", ["start_date", "end_date"])
+def test_dates_change_the_hash(make_plan: PlanFactory, field: str) -> None:
+    """The approver approves the day too, so nobody can bring it forward afterwards."""
+    moved = make_plan(**{field: date(2026, 12, 24)})
+    assert plan_hash(moved) != plan_hash(make_plan())
+
+
 def test_a_plan_has_no_role_unless_one_is_given(make_plan: PlanFactory) -> None:
     assert make_plan().role is None
     assert make_plan(role="sales").role == "sales"
@@ -90,7 +97,8 @@ def test_golden_vector_pins_the_algorithm() -> None:
     Canonical form: JSON with sorted keys, no whitespace, UTF-8 (no \\u escapes), step status,
     plan id and creation time left out. The role is part of it (ADR-006, amended when the role
     check was added). Steps carry no reversibility or risk: server code derives those from the
-    kind (ADR-006, second amendment). Do not change the expected value without an ADR.
+    kind (ADR-006, second amendment). Dates are ISO text, `null` when there is none (ADR-015).
+    Do not change the expected value without an ADR.
     """
     plan = Plan.model_validate(
         {
@@ -98,6 +106,7 @@ def test_golden_vector_pins_the_algorithm() -> None:
             "issue_key": "JML-42",
             "type": "joiner",
             "role": "accounting",
+            "start_date": "2027-02-01",
             "created_at": CREATED_AT,
             "steps": [
                 {
@@ -117,14 +126,15 @@ def test_golden_vector_pins_the_algorithm() -> None:
         }
     )
     canonical = (
-        '{"issue_key":"JML-42","role":"accounting","steps":['
+        '{"end_date":null,"issue_key":"JML-42","role":"accounting","start_date":"2027-02-01",'
+        '"steps":['
         '{"depends_on":[],"id":"s1","kind":"create_user","params":{},'
         '"target":"anna.beispiel@test.example.com"},'
         '{"depends_on":["s1"],"id":"s2","kind":"add_group",'
         '"params":{"group":"Accounting","note":"Büro"},'
         '"target":"anna.beispiel@test.example.com"}],"type":"joiner"}'
     )
-    expected = "ff3435c2f260c8b7edc9b1079642e4548c80d8ba92c6fef6095bb574afe71657"
+    expected = "cb84e2c13a3d13393413382ef0120be2e22c93d0101dd4c3caf07e1f1effaae6"
     assert hashlib.sha256(canonical.encode("utf-8")).hexdigest() == expected
     assert plan_hash(plan) == expected
 

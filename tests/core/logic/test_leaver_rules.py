@@ -115,6 +115,7 @@ def test_removals_follow_the_account_and_name_what_policy_keeps_back() -> None:
         allowed_approvers=frozenset({"a"}),
         group_allowlist=frozenset({STAFF, "GRP-Sales", "GRP-Warehouse"}),
         upn_domain=DOMAIN,
+        hold_period_days=30,
         role_grants={"sales": RoleGrant(groups=frozenset({"GRP-Sales"}), license="SKU-A")},
     )
     account = ANNA.model_copy(

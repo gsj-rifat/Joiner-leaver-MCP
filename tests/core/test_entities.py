@@ -49,6 +49,21 @@ def test_step_rejects_empty_id(make_step: StepFactory) -> None:
         make_step(step_id="")
 
 
+@pytest.mark.parametrize(
+    ("plan_type", "field"), [(RequestType.JOINER, "start_date"), (RequestType.LEAVER, "end_date")]
+)
+def test_a_plan_cannot_exist_without_its_day(
+    make_plan: PlanFactory, plan_type: RequestType, field: str
+) -> None:
+    with pytest.raises(ValidationError, match=field):
+        make_plan(type=plan_type, **{field: None})
+
+
+def test_a_plan_does_not_need_the_day_of_the_other_type(make_plan: PlanFactory) -> None:
+    assert make_plan(type=RequestType.JOINER, end_date=None).end_date is None
+    assert make_plan(type=RequestType.LEAVER, start_date=None).start_date is None
+
+
 def test_plan_accepts_valid_dependencies(make_plan: PlanFactory, make_step: StepFactory) -> None:
     steps = (make_step("a"), make_step("b", depends_on=("a",)))
     assert make_plan(steps=steps).steps[1].depends_on == ("a",)
