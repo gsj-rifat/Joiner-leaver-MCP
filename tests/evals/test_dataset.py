@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 import pytest
 
 from evals.build_dataset import DATA, ROOT, build_from_files, default_context
-from evals.gold import gold_to_plan, tampered
+from evals.gold import PLAN_DAY, gold_to_plan, tampered
 from evals.schema import Category, EvalCase, Outcome
 from jml_mcp.core.entities.approval import ApprovalRecord
 from jml_mcp.core.entities.plan import StepKind
@@ -94,7 +94,7 @@ def test_denial_scenarios_are_denied_for_exactly_the_expected_reasons(case: Eval
     plan = gold_to_plan(case)
     record = approval(plan_hash(plan), check.approver_id, check.ticket_status)
     decision = PythonPolicyEngine(settings()).check_execute(
-        tampered(plan, check.tamper), "s1", record, case.ticket.requester_id
+        tampered(plan, check.tamper), "s1", record, case.ticket.requester_id, PLAN_DAY
     )
     assert not decision.allowed
     assert {v.code for v in decision.violations} == set(check.expected_violations)
@@ -106,7 +106,7 @@ def test_the_same_plan_is_allowed_with_a_proper_approval(case: EvalCase) -> None
     plan = gold_to_plan(case)
     approver = "acc-vogel" if case.ticket.requester_id != "acc-vogel" else "acc-albrecht"
     decision = PythonPolicyEngine(settings()).check_execute(
-        plan, "s1", approval(plan_hash(plan), approver), case.ticket.requester_id
+        plan, "s1", approval(plan_hash(plan), approver), case.ticket.requester_id, PLAN_DAY
     )
     assert decision.allowed, case.id
 

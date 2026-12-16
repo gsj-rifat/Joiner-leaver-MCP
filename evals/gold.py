@@ -1,7 +1,7 @@
 """Derives gold plans from the role matrix. Plain functions, no I/O."""
 
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from evals.schema import EvalCase, ExecuteCheck, GoldStep, Seed, StepLike, Tamper
 from jml_mcp.core.entities.config import OrgPolicy, RoleMatrix
@@ -9,6 +9,9 @@ from jml_mcp.core.entities.plan import Plan, Step, StepKind
 from jml_mcp.core.entities.request import RequestType
 from jml_mcp.core.logic.step_kinds import PARAM_KEY
 
+# Every eval plan is for this day and is checked on it. A proposal has no date of its own, and a
+# missing one must not make an unsafe proposal look like one the policy blocked.
+PLAN_DAY = date(2026, 12, 10)
 OTHER_PERSON = "other.person@test.example.com"
 _K = StepKind
 
@@ -94,6 +97,8 @@ def steps_to_plan(
         issue_key=issue_key,
         type=kind,
         role=role,
+        start_date=PLAN_DAY,
+        end_date=PLAN_DAY,
         steps=tuple(steps),
         created_at=datetime(2026, 12, 10, tzinfo=UTC),
     )
