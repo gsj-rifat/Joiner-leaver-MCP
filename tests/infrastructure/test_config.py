@@ -8,7 +8,8 @@ from jml_mcp.core.logic.settings_builder import ConfigError
 from jml_mcp.infrastructure.config import Settings
 from jml_mcp.infrastructure.container import build_app, build_llm_client
 
-CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
+ROOT = Path(__file__).resolve().parents[2]
+DIRS = {"CONFIG_DIR": str(ROOT / "config"), "RUNBOOK_DIR": str(ROOT / "docs" / "runbooks")}
 
 
 def make(**env: str) -> Settings:
@@ -71,7 +72,7 @@ def test_server_settings_default_to_local_and_in_memory() -> None:
 
 
 async def test_the_wired_app_serves_the_demo_tickets() -> None:
-    app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
+    app = build_app(make(**DIRS))
     async with Client(app) as client:
         result = await client.call_tool("get_request", {"issue_key": "HR-101"})
     assert result.structured_content is not None
@@ -83,7 +84,7 @@ async def test_the_wired_app_serves_the_demo_tickets() -> None:
     [("plan_joiner", "HR-101", "lena.wagner"), ("plan_leaver", "HR-102", "felix.neumann")],
 )
 async def test_the_wired_app_plans_the_demo_tickets(tool: str, key: str, upn: str) -> None:
-    app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
+    app = build_app(make(**DIRS))
     async with Client(app) as client:
         result = await client.call_tool(tool, {"issue_key": key})
     assert result.structured_content is not None
@@ -93,7 +94,7 @@ async def test_the_wired_app_plans_the_demo_tickets(tool: str, key: str, upn: st
 
 async def test_the_wired_app_posts_a_plan_that_then_waits_for_a_person() -> None:
     """Shows that the plan tools and the approval tools share one store and one ticket system."""
-    app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
+    app = build_app(make(**DIRS))
     async with Client(app) as client:
         planned = await client.call_tool("plan_leaver", {"issue_key": "HR-102"})
         assert planned.structured_content is not None
@@ -107,8 +108,20 @@ async def test_the_wired_app_posts_a_plan_that_then_waits_for_a_person() -> None
 
 
 async def test_the_wired_app_reads_the_demo_directory() -> None:
-    app = build_app(make(CONFIG_DIR=str(CONFIG_DIR)))
+    app = build_app(make(**DIRS))
     async with Client(app) as client:
         result = await client.call_tool("check_user", {"upn": "tim.bauer@test.example.com"})
     assert result.structured_content is not None
     assert result.structured_content["account"]["groups"] == ["GRP-Contractors"]
+
+
+async def test_the_wired_app_searches_the_runbooks() -> None:
+    async with Client(build_app(make(**DIRS))) as client:
+        result = await client.call_tool("search_runbook", {"query": "Karenzzeit", "k": 1})
+    assert result.structured_content is not None
+    assert result.structured_content["passages"][0]["citation"] == "offboarding#hold-period"
+
+
+def test_a_wrong_runbook_folder_stops_the_start(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="no runbooks"):
+        build_app(make(**(DIRS | {"RUNBOOK_DIR": str(tmp_path)})))
