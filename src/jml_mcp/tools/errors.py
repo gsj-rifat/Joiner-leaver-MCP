@@ -8,6 +8,7 @@ from fastmcp.exceptions import ToolError
 
 from jml_mcp.core.interfaces.directory import DirectoryError, DirectoryThrottled, InvalidUpn
 from jml_mcp.core.interfaces.plans import PlanCorrupted, PlanNotFound, PlanStoreError
+from jml_mcp.core.interfaces.retriever import InvalidSearch, RetrieverError
 from jml_mcp.core.interfaces.tickets import TicketError, TicketNotFound
 
 
@@ -33,3 +34,14 @@ def provider_errors() -> Iterator[None]:
         raise ToolError("the stored plan is damaged and cannot be used") from None
     except PlanStoreError:
         raise ToolError("the plan store could not be used") from None
+
+
+@contextmanager
+def search_errors() -> Iterator[None]:
+    """A failed search is an error too. An empty answer means that no word matched."""
+    try:
+        yield
+    except InvalidSearch as error:
+        raise ToolError(str(error)) from None  # only says what is allowed
+    except RetrieverError:
+        raise ToolError("the runbooks could not be searched") from None

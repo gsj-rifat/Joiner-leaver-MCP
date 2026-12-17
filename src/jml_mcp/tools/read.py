@@ -3,12 +3,14 @@
 from fastmcp.exceptions import ToolError
 
 from jml_mcp.core.entities.directory import UserCheck
+from jml_mcp.core.entities.runbook import RunbookAnswer
 from jml_mcp.core.entities.ticket import Ticket
 from jml_mcp.core.interfaces.directory import DirectoryReader
+from jml_mcp.core.interfaces.retriever import Retriever
 from jml_mcp.core.interfaces.tickets import TicketProvider
 from jml_mcp.core.logic.issue_key import is_valid_issue_key
 from jml_mcp.core.logic.ticket_text import clean_ticket_text, one_line
-from jml_mcp.tools.errors import provider_errors
+from jml_mcp.tools.errors import provider_errors, search_errors
 
 SUMMARY_LIMIT = 200
 DESCRIPTION_LIMIT = 8000
@@ -53,3 +55,9 @@ async def check_user(reader: DirectoryReader, upn: str) -> UserCheck:
         return UserCheck(account=None)
     name = one_line(account.display_name, DISPLAY_NAME_LIMIT)
     return UserCheck(account=account.model_copy(update={"display_name": name}))
+
+
+async def search_runbook(retriever: Retriever, query: str, k: int) -> RunbookAnswer:
+    """Passages that explain a rule. The rules themselves are applied by the plan tools."""
+    with search_errors():
+        return RunbookAnswer(passages=await retriever.search(query, k))
