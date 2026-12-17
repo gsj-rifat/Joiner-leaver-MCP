@@ -1,9 +1,9 @@
 import re
 import unicodedata
 
+from jml_mcp.core.logic.german_text import fold_german
 from jml_mcp.core.logic.upn import is_valid_upn
 
-_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
 _NAME_PART = re.compile(r"[a-z]+(-[a-z]+)*", re.ASCII)
 _MAX_LENGTH = 200  # our own cap, not a limit of the directory
 
@@ -14,8 +14,7 @@ def name_key(name: str) -> str:
     Case, extra whitespace and the German spellings (ä or ae, ß or ss) do not matter, as in the
     account name rule of the runbook. Everything else does: this never guesses a similar name.
     """
-    folded = unicodedata.normalize("NFC", name).casefold().translate(_UMLAUTS)
-    return " ".join(folded.split())
+    return " ".join(fold_german(name).split())
 
 
 def is_readable_name(name: str) -> bool:
