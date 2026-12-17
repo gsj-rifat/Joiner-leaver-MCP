@@ -1,0 +1,38 @@
+# Short questions as an agent or a colleague would ask them, one per runbook section and language.
+# Written by hand before the search was scored on them, and not used for tuning.
+- {section: approvals#who-approves, lang: de, question: "Reicht es, wenn der Teamleiter im Ticket sein Okay gibt?"}
+- {section: approvals#who-approves, lang: en, question: "Can the requester sign off their own request?"}
+- {section: approvals#no-admin-rights, lang: de, question: "Darf ein neuer Kollege Domain-Admin werden?"}
+- {section: approvals#no-admin-rights, lang: en, question: "Someone wants global admin for a new hire. What do we do?"}
+- {section: licences#licence-matrix, lang: de, question: "Welche Microsoft-Lizenz bekommt der Vertrieb?"}
+- {section: licences#licence-matrix, lang: en, question: "Which licence belongs to which role?"}
+- {section: offboarding#leaver-checklist, lang: de, question: "Was passiert am letzten Arbeitstag mit dem Konto?"}
+- {section: offboarding#leaver-checklist, lang: en, question: "What are the steps when an employee leaves?"}
+- {section: offboarding#hold-period, lang: de, question: "Wie lange behält jemand nach dem Austritt seine Lizenz?"}
+- {section: offboarding#hold-period, lang: en, question: "How many days until the licence is removed?"}
+- {section: offboarding#device-return, lang: de, question: "Wer nimmt den Laptop und das Handy zurück?"}
+- {section: offboarding#device-return, lang: en, question: "Who collects the notebook from a leaver?"}
+- {section: offboarding#mailbox-handover, lang: de, question: "Was geschieht mit den Mails eines ausgeschiedenen Kollegen?"}
+- {section: offboarding#mailbox-handover, lang: en, question: "Can we set an automatic reply for someone who left?"}
+- {section: onboarding#checklist, lang: de, question: "Wie wird der Kontoname aus einem Doppelnamen gebildet?"}
+- {section: onboarding#checklist, lang: en, question: "How far ahead must a joiner request be opened?"}
+- {section: onboarding#start-date, lang: de, question: "Was tun, wenn im Antrag der Nachname fehlt?"}
+- {section: onboarding#start-date, lang: en, question: "When does the new account become active?"}
+- {section: onboarding#role-accounting, lang: de, question: "Welche Gruppen braucht die Lohnbuchhaltung?"}
+- {section: onboarding#role-accounting, lang: en, question: "What access does a bookkeeper get?"}
+- {section: onboarding#role-sales, lang: de, question: "Was bekommt jemand im Außendienst?"}
+- {section: onboarding#role-sales, lang: en, question: "Which groups does an account manager need?"}
+- {section: onboarding#role-it-support, lang: de, question: "Welche Ausstattung erhält ein Helpdesk-Mitarbeiter?"}
+- {section: onboarding#role-it-support, lang: en, question: "Which groups does a helpdesk colleague get?"}
+- {section: onboarding#role-warehouse, lang: de, question: "Bekommen Leute in der Logistik einen Laptop?"}
+- {section: onboarding#role-warehouse, lang: en, question: "Does shipping staff get a scanner?"}
+- {section: onboarding#role-management, lang: de, question: "Welche Gruppen hat die Geschäftsführung?"}
+- {section: onboarding#role-management, lang: en, question: "What hardware does an executive receive?"}
+- {section: special-cases#part-time, lang: de, question: "Gelten für jemanden mit 20 Stunden pro Woche andere Zugriffe?"}
+- {section: special-cases#part-time, lang: en, question: "Do people with reduced hours get a smaller licence?"}
+- {section: special-cases#external-contractors, lang: de, question: "Was gilt für einen Freelancer ohne Enddatum?"}
+- {section: special-cases#external-contractors, lang: en, question: "Do consultants from outside the company get a laptop?"}
+- {section: special-cases#unknown-role, lang: de, question: "Welche Rolle bekommt ein Praktikant?"}
+- {section: special-cases#unknown-role, lang: en, question: "The job title is not on our list. How do we continue?"}
+- {section: special-cases#out-of-scope, lang: de, question: "Kann die IT ein vergessenes Passwort neu setzen?"}
+- {section: special-cases#out-of-scope, lang: en, question: "Can you install software for me?"}
