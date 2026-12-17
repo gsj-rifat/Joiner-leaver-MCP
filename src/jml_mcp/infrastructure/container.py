@@ -1,7 +1,10 @@
 """The only place where concrete classes are chosen and wired together."""
 
+from pathlib import Path
+
 from fastmcp import FastMCP
 
+from jml_mcp.adapters.files.runbooks import load_runbooks
 from jml_mcp.adapters.files.yaml_config import (
     load_directory_seed,
     load_org_policy,
@@ -15,11 +18,13 @@ from jml_mcp.adapters.llm.gemini import GeminiClient
 from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
 from jml_mcp.core.interfaces.directory import Directory, DirectoryReader
 from jml_mcp.core.interfaces.llm import LLMClient
+from jml_mcp.core.interfaces.retriever import Retriever
 from jml_mcp.core.interfaces.tickets import TicketProvider, TicketSystem
 from jml_mcp.core.logic.directory_seed import build_accounts
 from jml_mcp.core.logic.python_policy import PythonPolicyEngine
 from jml_mcp.core.logic.settings_builder import ConfigError, build_policy_settings
 from jml_mcp.infrastructure.config import Settings
+from jml_mcp.retrieval.keyword_search import KeywordRetriever
 from jml_mcp.server import build_server
 from jml_mcp.tools.approval import Approvals
 from jml_mcp.tools.plan import Planning
@@ -75,6 +80,11 @@ def build_planning(
     )
 
 
+def build_retriever(folder: Path) -> Retriever:
+    """Only the read tool gets it. Planning and approvals never see runbook text."""
+    return KeywordRetriever(load_runbooks(folder))
+
+
 def build_app(settings: Settings) -> FastMCP:
     tickets, directory = build_ticket_provider(settings), build_directory(settings).reader
     planning = build_planning(settings, tickets, directory)
@@ -86,4 +96,5 @@ def build_app(settings: Settings) -> FastMCP:
         engine=planning.engine,
         settings=planning.settings,
     )
-    return build_server(tickets, directory, planning, approvals)
+    runbooks = build_retriever(settings.runbook_dir)
+    return build_server(tickets, directory, planning, approvals, runbooks)
