@@ -16,5 +16,6 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 60.0
     ticket_backend: Literal["memory"] = "memory"  # "jira" is added with the real adapter
     config_dir: Path = Path("config")
+    runbook_dir: Path = Path("docs/runbooks")
     mcp_host: str = "127.0.0.1"  # local only by default, a deployment sets it on purpose
     mcp_port: int = 8000
