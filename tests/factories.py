@@ -17,7 +17,8 @@ CREATED_AT = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
 APPROVED_AT = datetime(2026, 12, 10, 10, 0, tzinfo=UTC)
 START_DATE = date(2027, 1, 4)
 LAST_DAY = date(2027, 1, 31)
-TODAY = date(2027, 6, 1)  # late enough for every step of a leaver plan, the hold period included
+# The server clock, late enough for every step of a leaver plan, the hold period included.
+TODAY = datetime(2027, 6, 1, 12, 0, tzinfo=UTC)
 
 StepFactory = Callable[..., Step]
 PlanFactory = Callable[..., Plan]

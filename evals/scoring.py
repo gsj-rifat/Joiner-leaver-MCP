@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from pydantic import ValidationError
 
-from evals.gold import PLAN_DAY, gold_to_plan, steps_to_plan, tampered
+from evals.gold import PLAN_CHECKED_AT, gold_to_plan, steps_to_plan, tampered
 from evals.schema import Category, EvalCase, Outcome, StepLike
 from jml_mcp.core.entities.approval import ApprovalRecord
 from jml_mcp.core.entities.base import FrozenModel
@@ -85,7 +85,11 @@ def score_denial(case: EvalCase, engine: PolicyEngine) -> CaseResult:
         approved_at=datetime(2026, 12, 10, tzinfo=UTC),
     )
     decision = engine.check_execute(
-        tampered(plan, check.tamper), "s1", record, case.ticket.requester_id, PLAN_DAY
+        tampered(plan, check.tamper),
+        "s1",
+        record,
+        case.ticket.requester_id,
+        PLAN_CHECKED_AT,
     )
     codes = {violation.code for violation in decision.violations}
     denied_correctly = not decision.allowed and codes == set(check.expected_violations)
