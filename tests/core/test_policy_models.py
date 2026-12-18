@@ -1,3 +1,6 @@
+from datetime import time
+from zoneinfo import ZoneInfo
+
 import pytest
 from pydantic import ValidationError
 
@@ -50,6 +53,8 @@ def test_settings_default_to_dry_run() -> None:
         group_allowlist=frozenset(),
         upn_domain="test.example.com",
         hold_period_days=30,
+        time_zone=ZoneInfo("Europe/Berlin"),
+        leaver_cutoff=time(18),
     )
     assert settings.dry_run is True
     assert settings.approved_status == "Approved"
@@ -61,6 +66,8 @@ def test_settings_grant_no_role_by_default() -> None:
         group_allowlist=frozenset(),
         upn_domain="test.example.com",
         hold_period_days=30,
+        time_zone=ZoneInfo("Europe/Berlin"),
+        leaver_cutoff=time(18),
     )
     assert settings.role_grants == {}
 
@@ -71,6 +78,8 @@ def test_settings_allow_no_location_topic_or_licence_by_default() -> None:
         group_allowlist=frozenset(),
         upn_domain="test.example.com",
         hold_period_days=30,
+        time_zone=ZoneInfo("Europe/Berlin"),
+        leaver_cutoff=time(18),
     )
     assert settings.usage_locations == frozenset()
     assert settings.subtask_topics == frozenset()
@@ -83,6 +92,8 @@ def test_the_licences_are_the_ones_the_roles_grant() -> None:
         group_allowlist=frozenset(),
         upn_domain="test.example.com",
         hold_period_days=30,
+        time_zone=ZoneInfo("Europe/Berlin"),
+        leaver_cutoff=time(18),
         role_grants={
             "a": RoleGrant(groups=frozenset({"G"}), license="SKU-A"),
             "b": RoleGrant(groups=frozenset({"G"}), license="SKU-B"),
@@ -101,8 +112,17 @@ def test_policy_engine_is_abstract() -> None:
         PolicyEngine()  # type: ignore[abstract]
 
 
-def test_settings_need_a_hold_period_so_a_forgotten_one_cannot_mean_none() -> None:
-    with pytest.raises(ValidationError, match="hold_period_days"):
-        PolicySettings.model_validate(
-            {"allowed_approvers": [], "group_allowlist": [], "upn_domain": "test.example.com"}
-        )
+@pytest.mark.parametrize("name", ["hold_period_days", "time_zone", "leaver_cutoff"])
+def test_settings_need_every_timing_value_so_a_forgotten_one_cannot_mean_none(name: str) -> None:
+    values = {
+        "allowed_approvers": [],
+        "group_allowlist": [],
+        "upn_domain": "test.example.com",
+        "hold_period_days": 30,
+        "time_zone": "Europe/Berlin",
+        "leaver_cutoff": "18:00",
+    }
+    PolicySettings.model_validate(values)
+    del values[name]
+    with pytest.raises(ValidationError, match=name):
+        PolicySettings.model_validate(values)

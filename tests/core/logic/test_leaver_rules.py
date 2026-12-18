@@ -1,6 +1,7 @@
 """ADR-013: a leaver is one certain account, or there is a question. Nobody is guessed."""
 
-from datetime import date
+from datetime import date, time
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -116,6 +117,8 @@ def test_removals_follow_the_account_and_name_what_policy_keeps_back() -> None:
         group_allowlist=frozenset({STAFF, "GRP-Sales", "GRP-Warehouse"}),
         upn_domain=DOMAIN,
         hold_period_days=30,
+        time_zone=ZoneInfo("Europe/Berlin"),
+        leaver_cutoff=time(18),
         role_grants={"sales": RoleGrant(groups=frozenset({"GRP-Sales"}), license="SKU-A")},
     )
     account = ANNA.model_copy(

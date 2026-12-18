@@ -1,3 +1,6 @@
+from datetime import time
+from zoneinfo import ZoneInfo
+
 import pytest
 
 from jml_mcp.core.entities.config import OrgPolicy, Role, RoleMatrix
@@ -14,6 +17,8 @@ def make_policy(**overrides: object) -> OrgPolicy:
         "usage_location": "DE",
         "allowed_approvers": ("acc-1", "acc-2"),
         "hold_period_days": 30,
+        "time_zone": "Europe/Berlin",
+        "leaver_cutoff": "18:00",
         "subtask_topics": ("hardware", "mailbox_handover"),
     }
     return OrgPolicy.model_validate(fields | overrides)
@@ -35,6 +40,8 @@ def test_settings_carry_policy_values() -> None:
     assert settings.upn_domain == "test.example.com"
     assert settings.approved_status == "Approved"
     assert settings.hold_period_days == 30
+    assert settings.time_zone == ZoneInfo("Europe/Berlin")
+    assert settings.leaver_cutoff == time(18)
 
 
 def test_settings_grant_each_role_exactly_its_own_groups_and_licence() -> None:
@@ -50,6 +57,15 @@ def test_settings_carry_the_location_the_topics_and_the_licences() -> None:
     assert settings.usage_locations == {"DE"}
     assert settings.subtask_topics == {"hardware", "mailbox_handover"}
     assert settings.licenses == {"SKU"}
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("time_zone", "Europe/Nowhere"), ("time_zone", ""), ("leaver_cutoff", 1080)],
+)
+def test_a_wrong_time_setting_stops_the_start(name: str, value: object) -> None:
+    with pytest.raises(ValueError, match=name):
+        make_policy(**{name: value})
 
 
 def test_a_policy_without_sub_task_topics_is_rejected() -> None:
