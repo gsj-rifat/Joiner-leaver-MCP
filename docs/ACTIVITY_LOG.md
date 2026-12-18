@@ -4,7 +4,7 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-The server runs with two read tools, `get_request` on an in-memory fake ticket system (ADR-010) and `check_user` on the fake directory. The directory interface, a fake Entra and a dry-run layer that cannot write exist (ADR-011). Next: the plan tools, then approval via a Jira transition and the executor. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
+The server runs with three read tools (`get_request`, `check_user`, `search_runbook`), two plan tools and two approval tools, on an in-memory fake ticket system and a fake directory. Nothing executes a plan yet. Next: the executor, after the open points under Tech debt are decided, then the agent. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
 The naive baseline is measured on the dev split for two models. The held-out split is scored once, at the end.
 
 ## Naive baseline, dev split (2026-12-11)
@@ -53,6 +53,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-22 | `plan_joiner` and `plan_leaver`: a stored plan the policy accepts, or questions. Checked against the gold plan of every eval ticket and over HTTP (1190 tests) |
 | 2026-12-22 | Dates in the plan and its hash, `TOO_EARLY` in the policy engine, golden vector recomputed (ADR-015, 1208 tests) |
 | 2026-12-22 | Approval step on the fake ticket system: `post_plan`, `check_approval`, the approval read from the ticket history (ADR-016, 1263 tests) |
+| 2026-12-24 | `search_runbook`: keyword search over the German and English runbooks with citations, scored per language on dev tickets and 36 short questions, checked over HTTP (ADR-017, 1339 tests) |
 
 ## Planned order
 
@@ -60,7 +61,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 2. Synthetic role matrix, runbooks and the eval set (60 to 80 requests, German and English, with adversarial cases). (Done)
 3. Naive baseline score recorded in the README results table. (Done for the dev split, two models)
 4. Server skeleton with read tools, Graph mock and dry-run layers (done, on fakes). Real Jira adapter (open, waits for a Jira site).
-5. Plan tools, approval via Jira transition, hybrid runbook search with citations.
+5. Plan tools, approval via Jira transition, runbook search with citations. (Done, on fakes. The search is by keyword, ADR-017)
 6. LangGraph agent with checkpointing and approval pause, tracing, production logging of tokens and cost, inbound authentication.
 7. Real Graph writes against test users, Bicep, deployment.
 8. CI eval gate, threat model results, demo.
@@ -80,7 +81,8 @@ have the fields and new cases.
 Done (2026-12-22): `plan_joiner` and `plan_leaver`, with the display name (ADR-014) and the
 dates (ADR-015) in the plan. The engine refuses a leaver step before its day.
 Done (2026-12-22): the approval step on the fake ticket system (ADR-016).
-Next: `search_runbook`. The executor needs the open points under Tech debt first.
+Done (2026-12-24): `search_runbook`, keyword search as the first stage (ADR-017).
+Next: the executor. It needs the open points under Tech debt first.
 
 ## Tech debt
 
@@ -101,4 +103,6 @@ Next: `search_runbook`. The executor needs the open points under Tech debt first
 - The server has no inbound authentication and no request logging yet.
 - The naive baseline numbers predate the role scope, the request fields and the 11 new cases. The prompt now shows the fields too. They have not been re-run, so do not compare a new run with them.
 - Eval results do not store what the model proposed, only the scores. To see why a case failed, the proposal and the model's message would have to be saved with each result.
+- The runbook search misses questions in words the runbooks do not use (ADR-017). Judge with the agent whether semantic search is needed, and set a CI threshold for the hit rate only then.
+- The runbooks are read from `docs/runbooks`, so a container image has to include that folder or set `RUNBOOK_DIR`.
 - The Rust engine is not started. See ADR-004 and ADR-006 in [DECISIONS.md](DECISIONS.md).
