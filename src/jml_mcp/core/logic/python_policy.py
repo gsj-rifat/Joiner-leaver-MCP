@@ -1,11 +1,10 @@
-from datetime import date
+from datetime import datetime
 
 from jml_mcp.core.entities.approval import ApprovalRecord
 from jml_mcp.core.entities.plan import Plan
 from jml_mcp.core.entities.policy import (
     PolicyDecision,
     PolicyMode,
-    PolicySettings,
     Violation,
     ViolationCode,
 )
@@ -19,9 +18,6 @@ from jml_mcp.core.logic.timing_rules import timing_violations
 class PythonPolicyEngine(PolicyEngine):
     """Reference implementation. Pure functions over the entities, no I/O."""
 
-    def __init__(self, settings: PolicySettings) -> None:
-        self._settings = settings
-
     def validate_plan(self, plan: Plan) -> tuple[Violation, ...]:
         return tuple(
             violation
@@ -29,13 +25,13 @@ class PythonPolicyEngine(PolicyEngine):
             for violation in static_violations(step, plan, self._settings)
         )
 
-    def check_execute(
+    def _check_execute(
         self,
         plan: Plan,
         step_id: str,
         approval: ApprovalRecord,
         requester_id: str,
-        today: date,
+        local_now: datetime,
     ) -> PolicyDecision:
         found = approval_violations(approval, requester_id, self._settings)
         if approval.approved_hash != plan_hash(plan):
@@ -48,6 +44,6 @@ class PythonPolicyEngine(PolicyEngine):
         else:
             found += static_violations(step, plan, self._settings)
             found += dependency_violations(plan, step)
-            found += timing_violations(step, plan, self._settings, today)
+            found += timing_violations(step, plan, self._settings, local_now)
         mode = PolicyMode.DRY_RUN if self._settings.dry_run else PolicyMode.LIVE
         return PolicyDecision(mode=mode, violations=tuple(found))
