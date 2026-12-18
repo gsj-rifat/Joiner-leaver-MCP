@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 from fastmcp.exceptions import ToolError
@@ -86,15 +86,18 @@ async def test_a_leaver_plan_shows_what_policy_keeps_back() -> None:
     assert (draft.not_removed_groups, draft.not_removed_licenses) == (("GRP-Secret",), ("SKU-Z",))
 
 
-async def test_a_leaver_step_shows_the_first_day_it_may_run() -> None:
+async def test_a_leaver_step_shows_the_first_moment_it_may_run() -> None:
     planning = _planning(LEAVER)
     draft = (await plan_leaver(planning, "HR-1")).plan
     assert draft is not None
     assert (await planning.plans.get(draft.plan_id)).plan.end_date == date(2027, 1, 31)
-    days = {step.kind: step.not_before for step in draft.steps}
-    assert days[StepKind.DISABLE_USER] == days[StepKind.REMOVE_GROUP] == date(2027, 1, 31)
-    assert days[StepKind.REMOVE_LICENSE] == date(2027, 3, 2)
-    assert days[StepKind.CREATE_SUBTASK] is None
+    first = {step.kind: step.not_before for step in draft.steps}
+    cutoff = datetime(2027, 1, 31, 17, 0, tzinfo=UTC)  # 18:00 in Berlin
+    assert first[StepKind.DISABLE_USER] == first[StepKind.REMOVE_GROUP] == cutoff
+    assert first[StepKind.REMOVE_LICENSE] == datetime(2027, 3, 1, 23, 0, tzinfo=UTC)
+    assert first[StepKind.CREATE_SUBTASK] is None
+    shown = {step["kind"]: step["not_before"] for step in draft.model_dump(mode="json")["steps"]}
+    assert shown["disable_user"] == "2027-01-31T18:00:00+01:00"  # the reader sees company time
 
 
 async def test_the_end_date_of_a_contractor_is_kept_in_the_plan() -> None:

@@ -30,14 +30,14 @@ def _leaver(make_plan: PlanFactory, make_step: StepFactory) -> StoredPlan:
     return _stored(plan)
 
 
-def test_it_shows_every_step_with_its_target_value_and_first_day(
+def test_it_shows_every_step_with_its_target_value_and_first_moment(
     make_plan: PlanFactory, make_step: StepFactory
 ) -> None:
     text = render_plan(_leaver(make_plan, make_step), Removals(), LIVE)
     lines = text.splitlines()
-    assert f"1. disable_user: {USER}, not before 2027-01-31, cannot be rolled back" in lines
-    expected = f"2. remove_license: {USER}, SKU-A, not before 2027-03-02, cannot be rolled back"
-    assert expected in lines
+    zone, end = "(Europe/Berlin)", "cannot be rolled back"
+    assert f"1. disable_user: {USER}, not before 2027-01-31 18:00 {zone}, {end}" in lines
+    assert f"2. remove_license: {USER}, SKU-A, not before 2027-03-02 00:00 {zone}, {end}" in lines
     assert "3. create_subtask: JML-1, hardware, cannot be rolled back" in lines
 
 
