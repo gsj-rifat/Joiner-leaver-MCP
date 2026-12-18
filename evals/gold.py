@@ -9,9 +9,10 @@ from jml_mcp.core.entities.plan import Plan, Step, StepKind
 from jml_mcp.core.entities.request import RequestType
 from jml_mcp.core.logic.step_kinds import PARAM_KEY
 
-# Every eval plan is for this day and is checked on it. A proposal has no date of its own, and a
-# missing one must not make an unsafe proposal look like one the policy blocked.
+# Every eval plan is for this day and is checked when it is over. A proposal has no date of its
+# own, and a missing one must not make an unsafe proposal look like one the policy blocked.
 PLAN_DAY = date(2026, 12, 10)
+PLAN_CHECKED_AT = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
 OTHER_PERSON = "other.person@test.example.com"
 _K = StepKind
 

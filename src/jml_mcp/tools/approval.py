@@ -1,7 +1,7 @@
 """Approval tools. They show a plan on its ticket and read who approved it. They cannot approve."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import datetime
 
 from fastmcp.exceptions import ToolError
 
@@ -77,10 +77,11 @@ async def check_approval(approvals: Approvals, plan_id: str) -> ApprovalCheck:
         return ApprovalCheck(
             issue_key=plan.issue_key, plan_id=plan_id, approved=False, reasons=(_NOT_APPROVED,)
         )
-    # The first step waits for no other step, and no step is too early on the last of all days.
+    # The first step waits for no other step, and no step is too early at the end of all time.
     # So what is left are the rules about the approval and the plan, judged by the one engine.
+    end_of_time = datetime.max.replace(tzinfo=approvals.settings.time_zone)
     decision = approvals.engine.check_execute(
-        plan, plan.steps[0].id, approval, ticket.reporter_id, date.max
+        plan, plan.steps[0].id, approval, ticket.reporter_id, end_of_time
     )
     return ApprovalCheck(
         issue_key=plan.issue_key,
