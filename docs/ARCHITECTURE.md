@@ -1,7 +1,7 @@
 # Architecture
 
 Status: the core entities, plan hash and Python policy engine are implemented and tested. The LLM layer, the eval
-runner, the ticket, directory and plan store interfaces with in-memory versions, the read, plan and approval tools and
+runner, the ticket, directory and plan store interfaces with in-memory versions, the runbook search, the read, plan and approval tools and
 the FastMCP server exist. The Jira and Graph adapters, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
 
 ## Layers
@@ -15,7 +15,7 @@ src/jml_mcp/
     entities/       Pydantic models (Request, Plan, Step, AuditEvent)
     logic/          Pure functions: policy checks, plan hash, plan validation, allowlists
   adapters/         All I/O: jira/, graph/ (real, dry-run, mock), llm/, store/
-  retrieval/        Hybrid runbook search with citations
+  retrieval/        Runbook search with citations. Keywords first, semantic search only if needed (ADR-017)
   tools/            MCP tool layer (read, plan, write). Thin: calls core and interfaces
   agent/            LangGraph graph, nodes, checkpointer wiring
   infrastructure/   Settings, dependency wiring (the only place that picks concrete classes), prompts, logging
@@ -37,7 +37,7 @@ The run resumes from a persistent checkpoint, so a restart does not lose a pendi
 |---|---|---|
 | `get_request(issue_key)` | read | Fetch one ticket: its request fields, and its text cleaned and size-capped. Built |
 | `check_user(upn)` | read | Current state in the directory: exists, enabled, usage location, groups, licences. Built, on the fake |
-| `search_runbook(query, k)` | read | Hybrid search over runbooks, with file and section citations |
+| `search_runbook(query, k)` | read | Keyword search over the runbooks: up to `k` (1 to 5, default 3) whole sections with citation, file and language. Empty if no word matches. Explains, never decides. Built (ADR-017) |
 | `plan_joiner(issue_key)` | plan | A stored plan that the policy accepts, with its hash and the reversibility of each step, or the questions to settle first. Built |
 | `plan_leaver(issue_key)` | plan | Same for offboarding, plus what policy keeps back. Built |
 | `post_plan(plan_id)` | approval | Shows the stored plan on its ticket, in the server's own words. Approves nothing. Built, on the fake |
@@ -115,6 +115,7 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
 | `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `hold_period_days` (required), `dry_run` (default true), `approved_status` (default "Approved") |
+| `Passage` | `citation` (`topic#anchor`, the same in both languages), `file`, `language`, `title`, `heading`, `text`. One whole runbook section |
 | `PolicyDecision` | `mode` (dry_run, live), `violations`. `allowed` is derived: true only when there are no violations |
 
 A step target is a UPN for every kind except `create_subtask`, where it is the parent issue key. `add_group` and
@@ -198,6 +199,7 @@ Everything below is invented. The fictional company is Alderfeld Maschinenbau Gm
 | `config/policy.yaml` | Test UPN domain, usage location, allowed approver ids, hold period, the known sub-task topics, groups that must never be assignable |
 | `docs/runbooks/` | Five topics in German and English. Sections have stable anchors, identical in both languages, for citations |
 | `evals/data/directory.json` | 24 invented people, including five who open requests and two who approve |
+| `evals/data/runbook_questions.yaml` | 36 short questions, one per runbook section and language, to score the search. Not for tuning |
 | `evals/data/seeds/*.yaml` | Hand-written tickets (the part a person writes) |
 | `evals/data/requests.jsonl` | Generated eval cases, committed so a diff shows every change |
 

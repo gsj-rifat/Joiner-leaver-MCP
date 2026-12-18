@@ -141,6 +141,29 @@ See [HOME.md](HOME.md) for the overview.
 - **Alternatives:** Let the agent post the plan (it could show one plan and store another); let the approver type the hash (nobody checks 64 characters by eye); keep the older approval when a newer plan is posted (two plans could then run for one request).
 - **Consequences:** After an approval a changed plan needs the ticket to be moved back, posted on and approved again. Posting a plan writes to the ticket even in dry run, and the comment then says so. For the real adapter: only comments by the server's own account that were never edited may count, and the whole history has to be read, every page of it. How Jira shows edits, paginates the history and orders a comment and a move within the same second is unverified.
 
+## ADR-017: Runbook search starts with keywords, semantic search only if the numbers need it
+
+- **Decision:**
+  1. `search_runbook(query, k)` ranks the runbook sections with BM25 over words. The brief and the first architecture said "hybrid" (keywords plus embeddings). Keyword search is the first stage of that. Semantic search is added only if measured results need it, behind the same `Retriever` interface.
+  2. A section is what stands between two anchors, returned whole. The server refuses to start if a section is not exactly once in each language, because a citation such as `onboarding#checklist` stands for both. Both languages are searched, and each section is returned once, in the better matching one.
+  3. Words are compared without case, with umlauts written out, without common endings, and a compound also counts as a runbook word it starts or ends with (`Laptoprückgabe` finds `Rückgabe`). No dictionary and no new package. Headings count three times.
+  4. No matching word gives an empty answer, not an error. There is no score cutoff.
+  5. Runbook text explains and never decides. Only the read tool gets the `Retriever`. A test lists the files that may import it, and no plan, approval or policy code is among them.
+- **Context:** Ten short files with 18 sections per language. Measured on the dev split, 28 German and 30 English tickets, with the ticket text as the query, and on 36 short questions written by hand before the search was scored on them:
+
+  | Query | Language | Top 1 | Top 3 | Top 5 |
+  |---|---|---|---|---|
+  | Ticket text | German | 11 of 28 | 25 of 28 | 26 of 28 |
+  | Ticket text | English | 17 of 30 | 23 of 30 | 26 of 30 |
+  | Fixed answer for tickets | German | 13 of 28 | 22 of 28 | 22 of 28 |
+  | Fixed answer for tickets | English | 10 of 30 | 23 of 30 | 23 of 30 |
+  | Short question | German | 14 of 18 | 15 of 18 | 17 of 18 |
+  | Short question | English | 9 of 18 | 13 of 18 | 13 of 18 |
+
+  The fixed answer always returns the sections that are expected most often and never looks at the query. On tickets it is nearly as good, because most tickets expect the same three sections. So the hit rate on tickets says little on its own. The report therefore also shows the average per section (top 3: 65% German and 62% English, the fixed answer 23% each), and the short questions, where a fixed answer reaches 3 of 18.
+- **Alternatives:** Pieces of four letters instead of words (a tie on tickets, 48 of 58 in the top 3, but "What is the capital of France" matched 13 sections); a cutoff on the score ("Lizenz" scored lower than "xylophone banana", so good answers would go first); a list of synonyms (it would be written to fit the dev cases); embeddings now (a paid call or a large package, before a need was measured).
+- **Consequences:** A question in words the runbooks do not use is missed: "sign off" for approve, "Handy" for Diensthandy, "consultants" for contractors. 8 of the 36 questions miss the top 3 for this kind of reason, and out-of-scope tickets rarely find their section. A stray shared word still returns passages, so a passage is no proof that the runbooks cover a question. Whether this needs semantic search is judged with the agent, which writes its own queries and can try again. The questions were written by someone who knew the runbooks, so they are probably easier than real ones. They were not used for tuning and must not be: for tuning, write new ones. The held-out split was not scored.
+
 ## Open decisions
 
 - How the initial password reaches the new employee.

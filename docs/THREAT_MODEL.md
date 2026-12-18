@@ -18,6 +18,7 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 | LLM output | No |
 | Jira status and changelog (approval) | Yes, read by the server directly |
 | Server configuration (allowlists, allowed approvers) | Yes |
+| Runbook text | As an explanation only. No role, group or approval is ever read from it |
 
 ## Controls
 
@@ -118,6 +119,10 @@ Filled in as the system is built and tested.
 - **`check_user` shows personal data to any caller.** It returns the name, groups and licences of any user in the
   configured domain. With no inbound authentication, no rate limit and no call log yet, a local process could read the
   directory one UPN at a time. The data is synthetic until a real tenant is connected, so all three must exist by then.
+- **Runbook text reaches the agent unfiltered.** `search_runbook` returns sections as they are in the repository, so whoever
+  can change a runbook can write to the agent. The damage is bounded: the plan, approval and policy code cannot import the
+  search (a test checks it), so a changed runbook can mislead an explanation but not a plan. Changes to `docs/runbooks`
+  need the same review as code. A search result is also no proof that the runbooks cover the question (ADR-017).
 - **Ticket text cleaning is hygiene, not a defence.** `clean_ticket_text` removes control, format, unassigned and a list of
   known invisible characters, and caps the length. It cannot stop an instruction written in plain words, and the list of
   invisible characters is a denylist that Unicode can outgrow. Stacked combining marks are not capped. Safety rests on the
