@@ -1,6 +1,7 @@
 """A small company and the parts the plan tools need, for tests of the tools and the server."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
+from zoneinfo import ZoneInfo
 
 from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
 from jml_mcp.core.entities.config import OrgPolicy, Role, RoleMatrix
@@ -22,6 +23,8 @@ POLICY = OrgPolicy(
     usage_location="DE",
     allowed_approvers=("acc-boss",),
     hold_period_days=30,
+    time_zone=ZoneInfo("Europe/Berlin"),
+    leaver_cutoff=time(18),
     subtask_topics=("hardware", "device_return", "mailbox_handover"),
 )
 SETTINGS = build_policy_settings(MATRIX, POLICY)

@@ -11,6 +11,11 @@ allowed_approvers:
 # Licences are removed this many days after the last working day.
 hold_period_days: 30
 
+# On the last working day a leaver keeps access until this time, in the company's time zone.
+# Keep the quotes: without them YAML reads the time as a number, and the start fails.
+time_zone: Europe/Berlin
+leaver_cutoff: "18:00"
+
 # The only sub-task topics a plan may create.
 subtask_topics:
   - hardware

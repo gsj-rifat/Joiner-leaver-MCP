@@ -1,6 +1,8 @@
 """Fixtures for the PolicyEngine contract. Add every engine implementation to ENGINE_FACTORIES."""
 
+from datetime import time
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -37,6 +39,8 @@ def settings() -> PolicySettings:
         group_allowlist=frozenset({"Sales", "Accounting"}),
         upn_domain=DOMAIN,
         hold_period_days=30,
+        time_zone=ZoneInfo("Europe/Berlin"),
+        leaver_cutoff=time(18),
         usage_locations=frozenset({"DE"}),
         subtask_topics=frozenset({"hardware", "mailbox_handover"}),
         role_grants={
