@@ -1,8 +1,10 @@
 from enum import StrEnum
+from zoneinfo import ZoneInfo
 
 from pydantic import Field
 
 from .base import FrozenModel
+from .clock import WallTime
 
 
 class ViolationCode(StrEnum):
@@ -62,7 +64,10 @@ class PolicySettings(FrozenModel):
     allowed_approvers: frozenset[str]
     group_allowlist: frozenset[str]
     upn_domain: str = Field(min_length=1)
-    hold_period_days: int = Field(ge=0)  # no default: a forgotten value must not mean no hold
+    # No defaults for the timing: a forgotten value must not mean no hold or a lockout at midnight.
+    hold_period_days: int = Field(ge=0)
+    time_zone: ZoneInfo
+    leaver_cutoff: WallTime
     role_grants: dict[str, RoleGrant] = Field(default_factory=dict)
     usage_locations: frozenset[str] = frozenset()
     subtask_topics: frozenset[str] = frozenset()

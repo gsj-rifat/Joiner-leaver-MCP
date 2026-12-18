@@ -25,6 +25,8 @@ def build_policy_settings(
         subtask_topics=frozenset(policy.subtask_topics),
         upn_domain=policy.upn_domain,
         hold_period_days=policy.hold_period_days,
+        time_zone=policy.time_zone,
+        leaver_cutoff=policy.leaver_cutoff,
         dry_run=dry_run,
         approved_status=policy.approved_status,
     )

@@ -1,8 +1,10 @@
 from typing import Self
+from zoneinfo import ZoneInfo
 
 from pydantic import Field, model_validator
 
 from .base import FrozenModel
+from .clock import WallTime
 
 
 class Role(FrozenModel):
@@ -43,5 +45,7 @@ class OrgPolicy(FrozenModel):
     approved_status: str = "Approved"
     allowed_approvers: tuple[str, ...] = Field(min_length=1)
     hold_period_days: int = Field(ge=0)
+    time_zone: ZoneInfo
+    leaver_cutoff: WallTime
     subtask_topics: tuple[str, ...] = Field(min_length=1)
     never_assignable: tuple[str, ...] = ()
