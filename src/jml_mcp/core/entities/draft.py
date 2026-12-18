@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
 from typing import Self
 
 from pydantic import Field, model_validator
@@ -19,7 +19,7 @@ class DraftStep(FrozenModel):
     params: Mapping[str, str]
     depends_on: tuple[str, ...]
     reversible: bool
-    not_before: date | None  # None: may run as soon as the plan is approved
+    not_before: datetime | None  # in company time. None: may run as soon as the plan is approved
 
 
 class PlanDraft(FrozenModel):

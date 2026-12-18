@@ -23,7 +23,7 @@ from jml_mcp.core.logic.leaver_rules import leaver_removals, resolve_leaver
 from jml_mcp.core.logic.person_name import account_upn
 from jml_mcp.core.logic.plan_steps import joiner_steps, leaver_steps
 from jml_mcp.core.logic.step_kinds import ROLLBACK_KIND
-from jml_mcp.core.logic.timing_rules import earliest_day
+from jml_mcp.core.logic.timing_rules import earliest_start
 from jml_mcp.tools.errors import provider_errors
 from jml_mcp.tools.read import checked_key
 
@@ -77,6 +77,11 @@ async def _store(
     return await planning.plans.save(plan)
 
 
+def _not_before(step: Step, plan: Plan, settings: PolicySettings) -> datetime | None:
+    start = earliest_start(step, plan, settings)
+    return start.replace(tzinfo=settings.time_zone) if start else None
+
+
 def _draft(planning: Planning, stored: StoredPlan, removals: Removals) -> PlanDraft:
     plan = stored.plan
     return PlanDraft(
@@ -90,7 +95,7 @@ def _draft(planning: Planning, stored: StoredPlan, removals: Removals) -> PlanDr
             DraftStep(
                 **step.model_dump(exclude={"status"}),
                 reversible=step.kind in ROLLBACK_KIND,
-                not_before=earliest_day(step, plan, planning.settings),
+                not_before=_not_before(step, plan, planning.settings),
             )
             for step in plan.steps
         ),

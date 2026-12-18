@@ -3,16 +3,16 @@ from jml_mcp.core.entities.policy import PolicySettings
 from jml_mcp.core.entities.subject import Removals
 from jml_mcp.core.logic.step_kinds import ROLLBACK_KIND
 from jml_mcp.core.logic.ticket_text import one_line
-from jml_mcp.core.logic.timing_rules import earliest_day
+from jml_mcp.core.logic.timing_rules import company_time_text, earliest_start
 
 _VALUE_LIMIT = 200
 
 
 def _step_line(number: int, step: Step, plan: Plan, settings: PolicySettings) -> str:
-    day = earliest_day(step, plan, settings)
+    start = earliest_start(step, plan, settings)
     parts = [step.target, *step.params.values()]
-    if day is not None:
-        parts.append(f"not before {day.isoformat()}")
+    if start is not None:
+        parts.append(f"not before {company_time_text(start, settings.time_zone)}")
     if step.kind not in ROLLBACK_KIND:
         parts.append("cannot be rolled back")
     return f"{number}. {step.kind}: " + ", ".join(one_line(part, _VALUE_LIMIT) for part in parts)
