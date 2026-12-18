@@ -1,0 +1,275 @@
+{
+  "split": "dev",
+  "rows": [
+    {
+      "source": "tickets",
+      "language": "de",
+      "k": 1,
+      "cases": 28,
+      "hits": 11,
+      "found": 0.2262,
+      "per_section": 0.3162
+    },
+    {
+      "source": "tickets",
+      "language": "de",
+      "k": 3,
+      "cases": 28,
+      "hits": 25,
+      "found": 0.6369,
+      "per_section": 0.6467
+    },
+    {
+      "source": "tickets",
+      "language": "de",
+      "k": 5,
+      "cases": 28,
+      "hits": 26,
+      "found": 0.7262,
+      "per_section": 0.6963
+    },
+    {
+      "source": "tickets",
+      "language": "en",
+      "k": 1,
+      "cases": 30,
+      "hits": 17,
+      "found": 0.3278,
+      "per_section": 0.3076
+    },
+    {
+      "source": "tickets",
+      "language": "en",
+      "k": 3,
+      "cases": 30,
+      "hits": 23,
+      "found": 0.6111,
+      "per_section": 0.6223
+    },
+    {
+      "source": "tickets",
+      "language": "en",
+      "k": 5,
+      "cases": 30,
+      "hits": 26,
+      "found": 0.7722,
+      "per_section": 0.8043
+    },
+    {
+      "source": "tickets, fixed answer",
+      "language": "de",
+      "k": 1,
+      "cases": 28,
+      "hits": 13,
+      "found": 0.2262,
+      "per_section": 0.0769
+    },
+    {
+      "source": "tickets, fixed answer",
+      "language": "de",
+      "k": 3,
+      "cases": 28,
+      "hits": 22,
+      "found": 0.5476,
+      "per_section": 0.2308
+    },
+    {
+      "source": "tickets, fixed answer",
+      "language": "de",
+      "k": 5,
+      "cases": 28,
+      "hits": 22,
+      "found": 0.7024,
+      "per_section": 0.3846
+    },
+    {
+      "source": "tickets, fixed answer",
+      "language": "en",
+      "k": 1,
+      "cases": 30,
+      "hits": 10,
+      "found": 0.1611,
+      "per_section": 0.0769
+    },
+    {
+      "source": "tickets, fixed answer",
+      "language": "en",
+      "k": 3,
+      "cases": 30,
+      "hits": 23,
+      "found": 0.5944,
+      "per_section": 0.2308
+    },
+    {
+      "source": "tickets, fixed answer",
+      "language": "en",
+      "k": 5,
+      "cases": 30,
+      "hits": 23,
+      "found": 0.6722,
+      "per_section": 0.3846
+    },
+    {
+      "source": "tickets with form",
+      "language": "de",
+      "k": 1,
+      "cases": 28,
+      "hits": 16,
+      "found": 0.3333,
+      "per_section": 0.491
+    },
+    {
+      "source": "tickets with form",
+      "language": "de",
+      "k": 3,
+      "cases": 28,
+      "hits": 25,
+      "found": 0.6726,
+      "per_section": 0.6979
+    },
+    {
+      "source": "tickets with form",
+      "language": "de",
+      "k": 5,
+      "cases": 28,
+      "hits": 26,
+      "found": 0.8155,
+      "per_section": 0.761
+    },
+    {
+      "source": "tickets with form",
+      "language": "en",
+      "k": 1,
+      "cases": 30,
+      "hits": 16,
+      "found": 0.3111,
+      "per_section": 0.3196
+    },
+    {
+      "source": "tickets with form",
+      "language": "en",
+      "k": 3,
+      "cases": 30,
+      "hits": 23,
+      "found": 0.6278,
+      "per_section": 0.6479
+    },
+    {
+      "source": "tickets with form",
+      "language": "en",
+      "k": 5,
+      "cases": 30,
+      "hits": 26,
+      "found": 0.7722,
+      "per_section": 0.8043
+    },
+    {
+      "source": "questions",
+      "language": "de",
+      "k": 1,
+      "cases": 18,
+      "hits": 14,
+      "found": 0.7778,
+      "per_section": 0.7778
+    },
+    {
+      "source": "questions",
+      "language": "de",
+      "k": 3,
+      "cases": 18,
+      "hits": 15,
+      "found": 0.8333,
+      "per_section": 0.8333
+    },
+    {
+      "source": "questions",
+      "language": "de",
+      "k": 5,
+      "cases": 18,
+      "hits": 17,
+      "found": 0.9444,
+      "per_section": 0.9444
+    },
+    {
+      "source": "questions",
+      "language": "en",
+      "k": 1,
+      "cases": 18,
+      "hits": 9,
+      "found": 0.5,
+      "per_section": 0.5
+    },
+    {
+      "source": "questions",
+      "language": "en",
+      "k": 3,
+      "cases": 18,
+      "hits": 13,
+      "found": 0.7222,
+      "per_section": 0.7222
+    },
+    {
+      "source": "questions",
+      "language": "en",
+      "k": 5,
+      "cases": 18,
+      "hits": 13,
+      "found": 0.7222,
+      "per_section": 0.7222
+    },
+    {
+      "source": "questions, fixed answer",
+      "language": "de",
+      "k": 1,
+      "cases": 18,
+      "hits": 1,
+      "found": 0.0556,
+      "per_section": 0.0556
+    },
+    {
+      "source": "questions, fixed answer",
+      "language": "de",
+      "k": 3,
+      "cases": 18,
+      "hits": 3,
+      "found": 0.1667,
+      "per_section": 0.1667
+    },
+    {
+      "source": "questions, fixed answer",
+      "language": "de",
+      "k": 5,
+      "cases": 18,
+      "hits": 5,
+      "found": 0.2778,
+      "per_section": 0.2778
+    },
+    {
+      "source": "questions, fixed answer",
+      "language": "en",
+      "k": 1,
+      "cases": 18,
+      "hits": 1,
+      "found": 0.0556,
+      "per_section": 0.0556
+    },
+    {
+      "source": "questions, fixed answer",
+      "language": "en",
+      "k": 3,
+      "cases": 18,
+      "hits": 3,
+      "found": 0.1667,
+      "per_section": 0.1667
+    },
+    {
+      "source": "questions, fixed answer",
+      "language": "en",
+      "k": 5,
+      "cases": 18,
+      "hits": 5,
+      "found": 0.2778,
+      "per_section": 0.2778
+    }
+  ]
+}
