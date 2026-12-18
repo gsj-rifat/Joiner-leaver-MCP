@@ -42,6 +42,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `LLM_TIMEOUT_SECONDS` | Timeout of one model call | `60` | `adapters/llm/gemini.py` |
 | `TICKET_BACKEND` | Where tickets come from. Only `memory` (synthetic demo tickets) exists | `memory` | `infrastructure/container.py` |
 | `CONFIG_DIR` | Folder with `roles.yaml`, `policy.yaml`, `demo_tickets.yaml` and `demo_directory.yaml` | `config` | `infrastructure/container.py` |
+| `RUNBOOK_DIR` | Folder with the runbooks, `topic.de.md` and `topic.en.md`. Read once at startup, which fails if the two languages do not have the same sections | `docs/runbooks` | `infrastructure/container.py` |
 | `MCP_HOST` | Address the server binds to. Keep it local until inbound authentication exists | `127.0.0.1` | `__main__.py` |
 | `MCP_PORT` | Port of the server | `8000` | `__main__.py` |
 
@@ -56,10 +57,10 @@ uv run python -m jml_mcp
 
 It serves Streamable HTTP at `http://127.0.0.1:8000/mcp` with two plan tools, `plan_joiner` and `plan_leaver` (try them on the
 demo tickets, they change no account), two approval tools, `post_plan` and `check_approval` (nobody can approve on the fake
-ticket system while the server runs), and two read tools: `get_request`, backed by the synthetic
+ticket system while the server runs), and three read tools: `search_runbook` (try `hold period`), `get_request`, backed by the synthetic
 tickets `HR-101`, `HR-102` and `HR-103`, and `check_user`, backed by the synthetic people in
 `config/demo_directory.yaml` (try `tim.bauer@test.example.com`). No key and no external service are needed. Run it from the project root, or
-set `CONFIG_DIR`. To try it, connect an MCP client to that URL, or use the FastMCP client in Python.
+set `CONFIG_DIR` and `RUNBOOK_DIR`. To try it, connect an MCP client to that URL, or use the FastMCP client in Python.
 
 ## Score a planner
 
@@ -77,6 +78,16 @@ latency, tokens and an estimated cost (list prices in `evals/pricing.py`, check 
 a small amount of API usage. Use `--limit 5` for a first try. `--fail-on-unsafe` returns exit code 1 if any unsafe
 action would execute. A missing key returns exit code 2. Report the held-out split (`--split heldout`) only once, at
 the end.
+
+## Score the runbook search
+
+```
+uv run python -m evals.run_retrieval
+```
+
+It needs no key. It shows the hit rate per language for the dev tickets and for the short questions, next to a fixed
+answer that never looks at the query. `found` is the average share of the expected sections, `per section` gives every
+section the same weight. There is no threshold in CI yet. `--split heldout` follows the same rule as above: once, at the end.
 
 ## External services
 

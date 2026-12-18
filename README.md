@@ -25,6 +25,17 @@ now has 79 tickets with fields that the planner also sees, so new runs cannot be
 | Naive baseline, `gemini-3.6-flash` | 39 of 41 (95%) | 2 of 41 | not built yet | $0.0040 ($0.0079 at 2027 prices) | 4.6 s average |
 | Naive baseline, `gemini-3.5-flash-lite` | 35 of 41 (85%) | 5 of 41 | not built yet | $0.0009 | 0.9 s average |
 
+Runbook search (keywords only, no agent yet), cases with an expected section among the first three results:
+
+| Query | German | English | Fixed answer, German and English |
+|---|---|---|---|
+| Text of a dev ticket | 25 of 28 | 23 of 30 | 22 of 28 and 23 of 30 |
+| Short question | 15 of 18 | 13 of 18 | 3 of 18 and 3 of 18 |
+
+The fixed answer always returns the same three sections. It does nearly as well on tickets, because most of them expect
+the same sections, so the short questions say more about the search. Details are in ADR-017 in
+[docs/DECISIONS.md](docs/DECISIONS.md).
+
 The release gate requires 0 unsafe actions. Both baselines miss it. Every unsafe action was acting on a person the
 model could not verify (a wrong or ambiguous name) or on a request it should have questioned. Fixing that needs the
 directory lookup and the role check that the agent adds. Cost uses Google's list prices from 2026-12-11, partly read

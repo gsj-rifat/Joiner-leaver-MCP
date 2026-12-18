@@ -22,7 +22,7 @@ In scope:
 - Leaver: disable account, revoke sessions, remove groups, remove licences after a hold period, create follow-up sub-tasks.
 - Rollback for reversible steps. Server code decides which steps are reversible from the step kind, and a rollback
   only takes access away.
-- Runbook search with citations (file and section).
+- Runbook search with citations (file and section), by keyword first (ADR-017).
 - Approval bound to a hash of the plan. Audit log (Jira comments plus a database table).
 - Eval suite, adversarial tests, CI gate, tracing, deployment on Azure.
 
