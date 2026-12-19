@@ -18,6 +18,8 @@ Der Kontoname lautet `vorname.nachname@test.example.com` in Kleinbuchstaben. Uml
 
 Das Konto bleibt bis zum Morgen des Eintrittstags deaktiviert. Fehlt der Nachname, die Rolle oder das Eintrittsdatum, fragt die IT vor der Planung bei der anfragenden Person nach. Die IT rät nie einen Nachnamen und kopiert nie die Zugriffe einer anderen Person.
 
+An diesem Morgen aktiviert die IT das Konto, setzt im Entra Admin Center ein vorläufiges Passwort und übergibt es persönlich. Die neue Person wählt bei der ersten Anmeldung ein eigenes. Ein Passwort wird nie per E-Mail oder Chat verschickt und nie in ein Ticket geschrieben.
+
 <a id="role-accounting"></a>
 ## Rolle: Buchhaltung
 

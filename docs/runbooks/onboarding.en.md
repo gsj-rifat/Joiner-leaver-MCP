@@ -18,6 +18,8 @@ The account name is `first.last@test.example.com`, in lower case. Umlauts are wr
 
 The account stays disabled until the morning of the start date. If the surname, the role or the start date is missing, IT asks the requester before planning. IT never guesses a surname or copies the access of another person.
 
+On that morning IT enables the account, sets a temporary password in the Entra admin center and hands it over in person. The employee chooses their own at the first sign-in. A password is never sent by email or chat and never written in a ticket.
+
 <a id="role-accounting"></a>
 ## Role: Accounting
 

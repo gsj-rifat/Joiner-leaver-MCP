@@ -64,6 +64,23 @@ def test_hold_period_matches_the_policy(lang: str) -> None:
     assert f"{days} " in sections("offboarding", lang)["hold-period"]
 
 
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_cutoff_on_the_last_day_matches_the_policy(lang: str) -> None:
+    cutoff = load_org_policy(ROOT / "config" / "policy.yaml").leaver_cutoff
+    assert f"{cutoff:%H:%M}" in sections("offboarding", lang)["leaver-checklist"]
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_first_password_is_handed_over_in_person_and_never_written_down(lang: str) -> None:
+    """ADR-019. The server never knows the password, so the runbook has to say how it works."""
+    body = sections("onboarding", lang)["start-date"].casefold()
+    words = {
+        "en": ("password", "in person", "first sign-in", "never", "ticket"),
+        "de": ("passwort", "persönlich", "ersten anmeldung", "nie", "ticket"),
+    }
+    assert all(word in body for word in words[lang])
+
+
 @pytest.mark.parametrize("topic", TOPICS)
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_links_and_anchors_resolve(topic: str, lang: str) -> None:
