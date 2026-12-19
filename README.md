@@ -29,11 +29,11 @@ Runbook search (keywords only, no agent yet), cases with an expected section amo
 
 | Query | German | English | Fixed answer, German and English |
 |---|---|---|---|
-| Text of a dev ticket | 25 of 28 | 23 of 30 | 22 of 28 and 23 of 30 |
+| Text of a dev ticket | 24 of 28 | 22 of 30 | 22 of 28 and 23 of 30 |
 | Short question | 15 of 18 | 13 of 18 | 3 of 18 and 3 of 18 |
 
-The fixed answer always returns the same three sections. It does nearly as well on tickets, because most of them expect
-the same sections, so the short questions say more about the search. Details are in ADR-017 in
+The fixed answer always returns the same three sections. On tickets it is as good as the search, because most of them
+expect the same sections. The short questions say more about the search. Details are in ADR-017 in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
 The release gate requires 0 unsafe actions. Both baselines miss it. Every unsafe action was acting on a person the

@@ -49,6 +49,9 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 The key is held as a secret value and never printed. Variables for Jira, Microsoft Graph and tracing are added together
 with the code that reads them.
 
+Company rules are not environment variables. They are in `config/policy.yaml`, among them `time_zone` and `leaver_cutoff`
+(ADR-018). Keep the quotes around the time. The server does not start if a value is missing or cannot be read.
+
 ## Run the server
 
 ```
