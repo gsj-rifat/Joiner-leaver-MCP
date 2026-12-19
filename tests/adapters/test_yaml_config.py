@@ -1,3 +1,4 @@
+from datetime import time
 from pathlib import Path
 
 import pytest
@@ -61,6 +62,7 @@ def test_real_config_builds_safe_settings() -> None:
     assert not settings.group_allowlist & set(policy.never_assignable)
     assert "GRP-IT-Admins" in policy.never_assignable
     assert settings.usage_locations == {"DE"}
+    assert (settings.time_zone.key, settings.leaver_cutoff) == ("Europe/Berlin", time(18))
     assert settings.subtask_topics == {"hardware", "device_return", "mailbox_handover"}
     assert settings.licenses == {
         "M365_BUSINESS_BASIC",
@@ -73,10 +75,11 @@ def test_unknown_config_fields_are_rejected(tmp_path: Path) -> None:
     path = tmp_path / "policy.yaml"
     path.write_text(
         "upn_domain: test.example.com\nusage_location: DE\nallowed_approvers: [a]\n"
-        "hold_period_days: 30\nsubtask_topics: [hardware]\nsuper_admin: true\n",
+        "hold_period_days: 30\ntime_zone: Europe/Berlin\nleaver_cutoff: '18:00'\n"
+        "subtask_topics: [hardware]\nsuper_admin: true\n",
         encoding="utf-8",
     )
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="super_admin"):
         load_org_policy(path)
 
 
