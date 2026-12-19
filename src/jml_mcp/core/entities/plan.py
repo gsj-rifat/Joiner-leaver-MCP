@@ -27,8 +27,11 @@ class StepKind(StrEnum):
 
 class StepStatus(StrEnum):
     PENDING = "pending"
+    RUNNING = "running"  # one call reserved it and has not finished
     DONE = "done"
-    FAILED = "failed"
+    SIMULATED = "simulated"  # dry run: nothing was changed
+    FAILED = "failed"  # may be tried again
+    BLOCKED = "blocked"  # never tried again, a person has to look
     ROLLED_BACK = "rolled_back"
 
 

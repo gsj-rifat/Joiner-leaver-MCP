@@ -2,7 +2,7 @@
 
 import pytest
 
-from jml_mcp.core.entities.plan import Plan, StoredPlan
+from jml_mcp.core.entities.plan import Plan, StepStatus, StoredPlan
 from jml_mcp.core.interfaces.plans import PlanCorrupted, PlanStore
 from jml_mcp.core.logic.plan_hash import plan_hash
 
@@ -20,6 +20,11 @@ class _Fixed(PlanStore):
 
     async def _load(self, plan_id: str) -> StoredPlan:
         return self._record
+
+    async def _move_step(
+        self, plan_id: str, step_id: str, seen: StepStatus, new: StepStatus
+    ) -> None:
+        raise AssertionError("not used")
 
 
 def _record(plan: Plan, hashed: Plan) -> StoredPlan:
