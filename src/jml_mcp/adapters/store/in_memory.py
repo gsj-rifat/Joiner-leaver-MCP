@@ -1,5 +1,5 @@
-from jml_mcp.core.entities.plan import StoredPlan
-from jml_mcp.core.interfaces.plans import PlanExists, PlanNotFound, PlanStore
+from jml_mcp.core.entities.plan import StepStatus, StoredPlan
+from jml_mcp.core.interfaces.plans import PlanExists, PlanNotFound, PlanStore, StepNotFree
 
 
 class InMemoryPlanStore(PlanStore):
@@ -19,3 +19,18 @@ class InMemoryPlanStore(PlanStore):
             return self._records[plan_id]
         except KeyError:
             raise PlanNotFound("no such plan") from None
+
+    async def _move_step(
+        self, plan_id: str, step_id: str, seen: StepStatus, new: StepStatus
+    ) -> None:
+        record = await self._load(plan_id)
+        # `_load` never pauses, so nothing can move the step between the check and the write.
+        step = next((step for step in record.plan.steps if step.id == step_id), None)
+        if step is None:
+            raise PlanNotFound("no such step")
+        if step.status is not seen:
+            raise StepNotFree("the step has another status")
+        moved = step.model_copy(update={"status": new})
+        steps = tuple(moved if other is step else other for other in record.plan.steps)
+        plan = record.plan.model_copy(update={"steps": steps})
+        self._records[plan_id] = record.model_copy(update={"plan": plan})
