@@ -114,7 +114,7 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | `TicketTrail` | `status_changes` (`at`, `author_id`, `to_status`), `plan_posts` (`at`, `plan_id`, `plan_hash`). What decides about an approval, read from the ticket |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, error), `reason`, `details` |
-| `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `hold_period_days` (required), `dry_run` (default true), `approved_status` (default "Approved") |
+| `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `hold_period_days`, `time_zone` and `leaver_cutoff` (all three required), `dry_run` (default true), `approved_status` (default "Approved") |
 | `Passage` | `citation` (`topic#anchor`, the same in both languages), `file`, `language`, `title`, `heading`, `text`. One whole runbook section |
 | `PolicyDecision` | `mode` (dry_run, live), `violations`. `allowed` is derived: true only when there are no violations |
 
@@ -140,7 +140,7 @@ A step target is a UPN for every kind except `create_subtask`, where it is the p
 | `TOPIC_NOT_ALLOWED` | The sub-task topic is not in `subtask_topics` from `policy.yaml` |
 | `INVALID_PARAMS` | The step has missing or extra params. Each kind takes exactly one key (see below), or none |
 | `KIND_NOT_IN_PLAN_TYPE` | The step kind does not belong to the plan's type, for example `disable_user` in a joiner plan |
-| `TOO_EARLY` | The step may not run yet: before the last working day, or for a licence before the hold period is over |
+| `TOO_EARLY` | The step may not run yet: before the cutoff on the last working day, or for a licence before the hold period is over |
 
 Adding a group or a licence is bound by the role. Removing one is bound only by the company allowlist and the known
 licences, because taking access away is the safe direction and a leaver may hold groups outside their role row.
@@ -164,17 +164,18 @@ an enabled account. The planned rollback tool must undo only steps the executor 
 
 ### Timing
 
-An approved step can still be too early. `earliest_day` in `core/logic/timing_rules.py` derives the first day from the step
+An approved step can still be too early. `earliest_start` in `core/logic/timing_rules.py` derives the first moment from the step
 kind and the plan's `end_date`, and `check_execute` answers `TOO_EARLY` before it. The Rust engine must follow this table.
 
-| Step | First day |
+| Step | First moment, in company time (ADR-018) |
 |---|---|
-| `disable_user`, `revoke_sessions`, `remove_group` | The last working day |
-| `remove_license` | The last working day plus `hold_period_days` from `config/policy.yaml` |
+| `disable_user`, `revoke_sessions`, `remove_group` | `leaver_cutoff` on the last working day |
+| `remove_license` | 00:00 on the last working day plus `hold_period_days`, and never before the cutoff above |
 | `create_subtask` and every step of a joiner plan | None. A joiner account is prepared before the start date and stays disabled (ADR-011) |
 
-`today` is an argument of `check_execute`, so the engine stays pure. The executor must pass the date where the company is,
-from the server's clock.
+`now` is an argument of `check_execute`, so the engine stays pure. The executor passes the server's clock, in any time
+zone. The base class converts it with `time_zone` and calls `_check_execute` with company time, which is all an
+implementation has to compare. `time_zone`, `leaver_cutoff` and `hold_period_days` come from `config/policy.yaml`.
 
 ### Plan hash
 
@@ -196,7 +197,7 @@ Everything below is invented. The fictional company is Alderfeld Maschinenbau Gm
 | Path | What it holds |
 |---|---|
 | `config/roles.yaml` | Six roles with groups, licence, hardware kit and aliases. The union of the groups is the group allowlist |
-| `config/policy.yaml` | Test UPN domain, usage location, allowed approver ids, hold period, the known sub-task topics, groups that must never be assignable |
+| `config/policy.yaml` | Test UPN domain, usage location, allowed approver ids, hold period, time zone and cutoff for leavers, the known sub-task topics, groups that must never be assignable |
 | `docs/runbooks/` | Five topics in German and English. Sections have stable anchors, identical in both languages, for citations |
 | `evals/data/directory.json` | 24 invented people, including five who open requests and two who approve |
 | `evals/data/runbook_questions.yaml` | 36 short questions, one per runbook section and language, to score the search. Not for tuning |
@@ -360,7 +361,7 @@ directory reader, never a writer. Each call does the following:
 The answer is a `PlanAnswer`: either `plan` or `questions`, never both. `plan` shows the stored steps with their
 reversibility, the plan id and hash, the dates of the form, and `not_removed_groups` and `not_removed_licenses`. The
 last two lists are information for the approver. They are not stored and not part of the hash. `not_before` on a step is
-the first day it may run (see Timing).
+the first moment it may run (see Timing).
 
 | Plan | Order |
 |---|---|

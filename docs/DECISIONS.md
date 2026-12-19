@@ -163,11 +163,31 @@ See [HOME.md](HOME.md) for the overview.
   The fixed answer always returns the sections that are expected most often and never looks at the query. On tickets it is nearly as good, because most tickets expect the same three sections. So the hit rate on tickets says little on its own. The report therefore also shows the average per section (top 3: 65% German and 62% English, the fixed answer 23% each), and the short questions, where a fixed answer reaches 3 of 18.
 - **Alternatives:** Pieces of four letters instead of words (a tie on tickets, 48 of 58 in the top 3, but "What is the capital of France" matched 13 sections); a cutoff on the score ("Lizenz" scored lower than "xylophone banana", so good answers would go first); a list of synonyms (it would be written to fit the dev cases); embeddings now (a paid call or a large package, before a need was measured).
 - **Consequences:** A question in words the runbooks do not use is missed: "sign off" for approve, "Handy" for Diensthandy, "consultants" for contractors. 8 of the 36 questions miss the top 3 for this kind of reason, and out-of-scope tickets rarely find their section. A stray shared word still returns passages, so a passage is no proof that the runbooks cover a question. Whether this needs semantic search is judged with the agent, which writes its own queries and can try again. The questions were written by someone who knew the runbooks, so they are probably easier than real ones. They were not used for tuning and must not be: for tuning, write new ones. The held-out split was not scored.
+- **Re-measured (2026-12-24), after ADR-018 and ADR-019 added text to the runbooks:** nothing was tuned. Top 3 on ticket text went from 25 to 24 of 28 in German and from 23 to 22 of 30 in English, where the fixed answer has 23. The short questions stayed at 15 and 13 of 18. A change of one case is within noise, but it shows that every runbook edit moves the ranking a little.
+
+## ADR-018: A leaver keeps access until a company-wide cutoff on the last working day
+
+- **Decision:** `config/policy.yaml` holds `time_zone` (Europe/Berlin) and `leaver_cutoff` ("18:00"). Account, sessions and groups may be taken away from the cutoff on the last working day, the licence from the start of the day on which the hold period is over, and never before the cutoff. Neither value has a default, so a forgotten one stops the start. This closes the open point of ADR-015 about the time of day.
+- **How:** `check_execute` takes `now`, the server's clock with any time zone, instead of a date. The `PolicyEngine` base class turns it into company time, and an implementation compares clock times only. So the Rust engine needs no time zone data. A time without a zone is an error, not a guess.
+- **Context:** With whole days a plan could run at midnight before the last shift. The runbook says access ends on the last working day.
+- **Alternatives:** The start of the next day (smallest change, but access stays open all evening and the runbook would have to change); a time on every ticket (one more field that can be wrong or empty); a fixed offset of one hour to UTC (wrong all summer).
+- **Consequences:**
+  - The cutoff is the earliest moment. Nothing runs by itself at 18:00, the executor or a person has to start the step.
+  - Access does not end in that second. Microsoft documents a delay of a few minutes for revoked sessions and a default lifetime of one hour for access tokens.
+  - Someone who has to be locked out at once is handled by hand in Entra, outside this process.
+  - Like the hold period, the cutoff is not in the plan hash, so changing it moves plans that are already approved.
+  - YAML reads `18:00` without quotes as the number 1080, which would have become 00:18. The settings accept text in the form HH:MM only.
+  - New dependency `tzdata` (Python organisation, Apache-2.0), because Python on Windows has no time zone data of its own.
+
+## ADR-019: The server never knows the first password, IT hands it over in person
+
+- **Decision:** `create_user` stays without a password argument. The Graph adapter will generate a random password, send it with the request that creates the account and forget it. It is never returned, stored, logged or put into a plan, ticket or tool answer. On the morning of the start date IT enables the account, sets a temporary password in the Entra admin center and hands it over in person. The employee chooses their own at the first sign-in.
+- **Context:** Graph requires a password profile when a user is created. Everything a tool returns reaches the model and possibly its logs.
+- **Alternatives:** Return the password from the tool (it would reach the model); send it to the manager (it stays in a mailbox); a Temporary Access Pass, a short-lived sign-in code that IT creates (the pages read do not say which licence it needs or whether the employee can set a password with it). The pass needs no change in the server, so the runbook can switch to it later.
+- **Consequences:** One manual step for each joiner. If creating an account fails halfway, a retry loses nothing, because nobody knew the password. The interface needs no change. Unverified until a test tenant exists: whether Graph accepts an account that is created disabled (its page does not say), the exact steps of the reset in the admin center, and which password rules the generated one has to meet.
 
 ## Open decisions
 
-- How the initial password reaches the new employee.
-- The time of day for a leaver. The engine works with whole days, so a leaver plan may run from midnight of the last working day, which could lock the person out before their shift.
 - Hosted database for plans, audit and checkpoints (start with SQLite locally).
 - Jira plan and project type. Verify plan limits before relying on automation features.
 - Entra: confirm that the tenant allows user creation, disabling, direct licence assignment and session revocation through Graph.
