@@ -7,8 +7,9 @@ from .base import FrozenModel
 
 
 class AuditOutcome(StrEnum):
-    ALLOWED = "allowed"
+    ALLOWED = "allowed"  # written before the change, so a crash still leaves a trace
     DENIED = "denied"
+    DONE = "done"
     ERROR = "error"
 
 

@@ -156,7 +156,7 @@ def test_approval_record_holds_hash_and_time() -> None:
 
 
 def test_audit_event_outcomes_are_limited() -> None:
-    assert {o.value for o in AuditOutcome} == {"allowed", "denied", "error"}
+    assert {o.value for o in AuditOutcome} == {"allowed", "denied", "done", "error"}
     event = AuditEvent(
         event_id="e1",
         plan_id="plan-1",
