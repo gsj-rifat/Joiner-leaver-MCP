@@ -43,7 +43,7 @@ class PythonPolicyEngine(PolicyEngine):
             found.append(Violation(code=ViolationCode.UNKNOWN_STEP, message="step is not in plan"))
         else:
             found += static_violations(step, plan, self._settings)
-            found += dependency_violations(plan, step)
+            found += dependency_violations(plan, step, self._settings)
             found += timing_violations(step, plan, self._settings, local_now)
         mode = PolicyMode.DRY_RUN if self._settings.dry_run else PolicyMode.LIVE
         return PolicyDecision(mode=mode, violations=tuple(found))

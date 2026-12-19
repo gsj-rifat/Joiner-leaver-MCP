@@ -31,11 +31,12 @@ def static_violations(step: Step, plan: Plan, settings: PolicySettings) -> list[
     return found + role_violations(step, plan.role, settings) + value_violations(step, settings)
 
 
-def dependency_violations(plan: Plan, step: Step) -> list[Violation]:
-    """Every step this one depends on must be done."""
+def dependency_violations(plan: Plan, step: Step, settings: PolicySettings) -> list[Violation]:
+    """Every step this one depends on must be done. A simulated one counts in dry run only."""
+    finished = {StepStatus.DONE} | ({StepStatus.SIMULATED} if settings.dry_run else set())
     status = {other.id: other.status for other in plan.steps}
     return [
         _violation(step, ViolationCode.DEPENDENCY_NOT_DONE, f"dependency {dependency} is not done")
         for dependency in step.depends_on
-        if status[dependency] is not StepStatus.DONE
+        if status[dependency] not in finished
     ]

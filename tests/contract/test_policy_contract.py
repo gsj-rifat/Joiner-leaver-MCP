@@ -134,7 +134,9 @@ def test_execution_progress_does_not_invalidate_approval(
     assert engine.check_execute(progressed, "s2", approval, REQUESTER, TODAY).allowed
 
 
-@pytest.mark.parametrize("status", [StepStatus.PENDING, StepStatus.FAILED, StepStatus.ROLLED_BACK])
+@pytest.mark.parametrize(
+    "status", [s for s in StepStatus if s not in (StepStatus.DONE, StepStatus.SIMULATED)]
+)
 def test_unfinished_dependency_blocks_the_step(
     engine: PolicyEngine,
     make_plan: PlanFactory,
@@ -149,6 +151,26 @@ def test_unfinished_dependency_blocks_the_step(
         blocked_plan, "s2", make_approval(blocked_plan), REQUESTER, TODAY
     )
     assert codes(decision) == {Code.DEPENDENCY_NOT_DONE}
+
+
+@pytest.mark.parametrize(
+    ("dry_run", "expected"), [(True, set()), (False, {Code.DEPENDENCY_NOT_DONE})]
+)
+def test_a_simulated_dependency_counts_in_dry_run_only(
+    engine_factory: EngineFactory,
+    settings: PolicySettings,
+    plan: Plan,
+    make_plan: PlanFactory,
+    make_approval: ApprovalFactory,
+    dry_run: bool,
+    expected: set[Code],
+) -> None:
+    """A preview must never pass for real work once the server writes."""
+    engine = engine_factory(settings.model_copy(update={"dry_run": dry_run}))
+    simulated = plan.steps[0].model_copy(update={"status": StepStatus.SIMULATED})
+    previewed = make_plan(steps=(simulated, plan.steps[1]), role=plan.role)
+    decision = engine.check_execute(previewed, "s2", make_approval(plan), REQUESTER, TODAY)
+    assert codes(decision) == expected
 
 
 @pytest.mark.parametrize(
