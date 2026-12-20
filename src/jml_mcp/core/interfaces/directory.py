@@ -144,9 +144,9 @@ class DirectoryProvider(DirectoryReader, DirectoryWriter):
 
 @dataclass(frozen=True)
 class Directory:
-    """What the tools use: the state to read, and a fresh writer for each plan. In dry run that
-    writer is a wrapper that cannot write and remembers what it simulated for this plan only, so
-    nothing leaks from one ticket into the next. The tools never know which mode they are in."""
+    """The state to read, and a fresh writer. The executor asks for one per step of a plan. In dry
+    run that writer is a wrapper that cannot write and remembers only what it simulated itself, so
+    nothing leaks from one ticket into the next."""
 
     reader: DirectoryReader
     writer_for_plan: Callable[[], DirectoryWriter]
