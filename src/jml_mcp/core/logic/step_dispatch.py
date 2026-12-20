@@ -1,8 +1,9 @@
 from collections.abc import Awaitable, Callable
 
 from jml_mcp.core.entities.directory import ChangeResult
-from jml_mcp.core.entities.plan import Step, StepKind
+from jml_mcp.core.entities.plan import Plan, Step, StepKind
 from jml_mcp.core.interfaces.directory import DirectoryWriter
+from jml_mcp.core.interfaces.subtasks import SubtaskWriter
 from jml_mcp.core.logic.step_kinds import PARAM_KEY
 
 # The kinds that take their one param as the argument, and the kinds that take none.
@@ -34,3 +35,15 @@ async def apply_step(writer: DirectoryWriter, step: Step) -> ChangeResult:
     if value is None:
         raise BadStep(f"{step.kind.value} is missing its param")
     return await _WITH_VALUE[step.kind](writer, step.target, value)
+
+
+async def apply_plan_step(
+    plan: Plan, step: Step, writer: DirectoryWriter, subtasks: SubtaskWriter
+) -> ChangeResult:
+    """Make the one change of any step, in the system it belongs to. As above: no policy here."""
+    if step.kind is not StepKind.CREATE_SUBTASK:
+        return await apply_step(writer, step)
+    topic = step.params.get(PARAM_KEY[step.kind])
+    if topic is None or step.target != plan.issue_key:
+        raise BadStep("a sub-task needs a topic and belongs to the ticket of its plan")
+    return await subtasks.create_subtask(plan.issue_key, topic)
