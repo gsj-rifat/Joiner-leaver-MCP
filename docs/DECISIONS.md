@@ -186,6 +186,24 @@ See [HOME.md](HOME.md) for the overview.
 - **Alternatives:** Return the password from the tool (it would reach the model); send it to the manager (it stays in a mailbox); a Temporary Access Pass, a short-lived sign-in code that IT creates (the pages read do not say which licence it needs or whether the employee can set a password with it). The pass needs no change in the server, so the runbook can switch to it later.
 - **Consequences:** One manual step for each joiner. If creating an account fails halfway, a retry loses nothing, because nobody knew the password. The interface needs no change. Unverified until a test tenant exists: whether Graph accepts an account that is created disabled (its page does not say), the exact steps of the reset in the admin center, and which password rules the generated one has to meet.
 
+## ADR-020: One step per call, approval read again each time, a failed step does not stop the others
+
+- **Decision:** `execute_step(plan_id, step_id)` runs one step of an approved plan. For every step the server reads the plan and the approval again, asks the policy engine with its own clock, reserves the step, writes "allowed" to the audit log, makes the change and records the result. `get_audit(plan_id)` shows the status of every step and every logged event.
+- **If a step fails:** It can be tried again, and steps that do not depend on it can still run. A half-done plan is on the safe side: a new account stays disabled, and a leaver only loses access.
+- **If the account already exists:** `create_user` answers `ALREADY_DONE`, the step becomes `blocked` for good, and every account step depends on it. So nobody else's account gets the groups. The same happens when the server created the account itself and only the answer was lost, because it cannot tell the two apart. A person checks and plans again.
+- **Dry run:** It needs the same approval. Its steps become `simulated`, also when the state was already in place. That counts as done for later steps in dry run only, so a preview never passes for real work.
+- **Recording:** The reservation is one atomic change of status in the plan store, so two calls cannot both run a step. Reserving, changing and recording happen in a task of their own, which goes on when the caller disconnects. If the first log entry cannot be written, nothing runs. If the status cannot be saved after the change, the step stays `running` and nobody can run it twice.
+- **Audit log:** Append-only. An event holds the plan and step id, the step kind, the mode, the approver's id, the result and the idempotency key (hash of the approved plan plus step id). It holds no name, account name, group or ticket text. An unknown step id is not logged, because that text comes from the agent.
+- **Sub-tasks:** A ticket gets one sub-task per topic, whichever plan asks for it. The dry-run writer holds only a reader, like the one for the directory.
+- **Storage:** Plans, statuses and audit events are in memory. SQLite is the next step and has to exist before any real write, because a licence step waits for the hold period.
+- **Alternatives:** Stop the whole plan at the first failure (one failed group removal would leave a leaver's other access in place); undo automatically (changes nobody approved, and the undo can fail too); one call for a whole plan (hides which step failed, and an approval taken back would not stop it).
+- **Consequences:**
+  - The approval has to stay on the ticket until the last step ran, for a leaver until the licence is removed. Moving the ticket on earlier makes the server refuse the rest.
+  - `StepStatus` has the new values `running`, `simulated` and `blocked`. The hash leaves the status out, so approvals and the golden vector stay valid. The Rust engine has to follow the rule for `simulated`.
+  - The approval binds the hash and not the plan id, so a second plan with the same content is approved too. Its steps find the work already done, or stop at the existing account.
+  - A step can stay `running` after a crash. With SQLite that needs a rule for how a person releases it.
+  - Not covered yet: rollback, starting steps by a timer, rate limits, and events for planning and posting.
+
 ## Open decisions
 
 - Hosted database for plans, audit and checkpoints (start with SQLite locally).

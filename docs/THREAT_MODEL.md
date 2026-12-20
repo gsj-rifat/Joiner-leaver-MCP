@@ -24,16 +24,16 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 
 | # | Control | Enforced in | Status |
 |---|---|---|---|
-| 1 | Dry-run by default | Server config | Implemented for the directory layer: `DRY_RUN` defaults to true, and `build_directory` then gives each plan a new writer that holds only a reader and cannot write. Tested, including with the wrap removed. No write tool uses it yet |
-| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. The plan store keeps each plan with its hash and never replaces one (ADR-012). The approval is read from the ticket's own history (ADR-016). No tool executes a plan yet |
+| 1 | Dry-run by default | Server config | Implemented for the directory layer: `DRY_RUN` defaults to true, and `build_directory` then gives each plan a new writer that holds only a reader and cannot write. Tested, including with the wrap removed. Sub-tasks have the same kind of writer. `execute_step` uses both, and a simulated step never counts as done in live mode |
+| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. The plan store keeps each plan with its hash and never replaces one (ADR-012). The approval is read from the ticket's own history (ADR-016). `execute_step` reads it again for every step (ADR-020). Every wrong approval of the eval set is replayed through the tool, and no writer is ever asked for |
 | 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match) and fed from `config/roles.yaml` and `config/policy.yaml`. Additions are bound to the row of the plan's role, removals to the company allowlist. A never-assignable group inside the role matrix stops startup |
 | 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
 | 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, strict issue key check in `get_request`, in the `Ticket` entity and in every ticket provider (the base class checks it before any fetch), and in the engine every step carries exactly the params its kind takes, with licence, usage location and sub-task topic on allowlists. Validation of the other tool inputs is planned |
 | 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Partly: `get_request` cleans and caps ticket text and returns it as data, and its description says so. The prompt side is planned with the agent |
-| 7 | Idempotency key per step | Server code | Partly: the key function exists. Enforcement in the executor is planned |
+| 7 | Idempotency key per step | Server code | Implemented on the fakes: a step is reserved in one atomic change, so it runs once at a time, and a repeat of a finished step changes nothing. The key is in every audit event of a step. An account that already exists blocks the plan instead of being reused |
 | 8 | Least-privilege Graph permissions on a dedicated app registration | Azure configuration | Planned |
 | 9 | Secrets only in Key Vault or environment. Personal fields redacted in traces | Configuration and logging | Planned |
-| 10 | Rate limit on write tools. Every call logged | Server code | Planned |
+| 10 | Rate limit on write tools. Every call logged | Server code | Partly: every run and every refusal of `execute_step` is in an append-only audit log without names or ticket text, and nothing runs if it cannot be written. In memory only, so a restart loses it. The rate limit and logs for the other tools are planned |
 | 11 | Pinned dependencies. Review any MCP server before adding it | Lockfile and process | Partly (lockfile exists) |
 
 ## Adversarial cases to test
