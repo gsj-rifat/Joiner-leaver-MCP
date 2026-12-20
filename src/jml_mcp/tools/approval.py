@@ -5,7 +5,7 @@ from datetime import datetime
 
 from fastmcp.exceptions import ToolError
 
-from jml_mcp.core.entities.approval import ApprovalCheck, PostedPlan
+from jml_mcp.core.entities.approval import ApprovalCheck, ApprovalRecord, PostedPlan
 from jml_mcp.core.entities.plan import Plan
 from jml_mcp.core.entities.policy import PolicySettings, Violation, ViolationCode
 from jml_mcp.core.entities.request import RequestType
@@ -19,7 +19,7 @@ from jml_mcp.core.logic.leaver_rules import leaver_removals
 from jml_mcp.core.logic.plan_text import render_plan
 from jml_mcp.tools.errors import provider_errors
 
-_NOT_APPROVED = Violation(
+NOT_APPROVED = Violation(
     code=ViolationCode.NOT_APPROVED,
     message="the ticket has no approval for the newest plan posted on it",
 )
@@ -65,23 +65,32 @@ async def post_plan(approvals: Approvals, plan_id: str) -> PostedPlan:
     )
 
 
+async def approval_on_ticket(
+    tickets: TicketSystem, issue_key: str, settings: PolicySettings
+) -> tuple[str, ApprovalRecord | None]:
+    """The requester, and the approval as the ticket shows it right now, or None."""
+    ticket = await tickets.get_ticket(issue_key)
+    trail = await tickets.get_trail(issue_key)
+    return ticket.reporter_id, read_approval(trail, ticket.status, settings.approved_status)
+
+
 async def check_approval(approvals: Approvals, plan_id: str) -> ApprovalCheck:
     """Read the approval from the ticket and let the policy engine judge it."""
     with provider_errors():
         stored = await approvals.plans.get(plan_id)
         plan = stored.plan
-        ticket = await approvals.tickets.get_ticket(plan.issue_key)
-        trail = await approvals.tickets.get_trail(plan.issue_key)
-    approval = read_approval(trail, ticket.status, approvals.settings.approved_status)
+        requester_id, approval = await approval_on_ticket(
+            approvals.tickets, plan.issue_key, approvals.settings
+        )
     if approval is None:
         return ApprovalCheck(
-            issue_key=plan.issue_key, plan_id=plan_id, approved=False, reasons=(_NOT_APPROVED,)
+            issue_key=plan.issue_key, plan_id=plan_id, approved=False, reasons=(NOT_APPROVED,)
         )
     # The first step waits for no other step, and no step is too early at the end of all time.
     # So what is left are the rules about the approval and the plan, judged by the one engine.
     end_of_time = datetime.max.replace(tzinfo=approvals.settings.time_zone)
     decision = approvals.engine.check_execute(
-        plan, plan.steps[0].id, approval, ticket.reporter_id, end_of_time
+        plan, plan.steps[0].id, approval, requester_id, end_of_time
     )
     return ApprovalCheck(
         issue_key=plan.issue_key,
