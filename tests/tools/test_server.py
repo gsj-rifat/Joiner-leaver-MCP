@@ -8,10 +8,13 @@ from fastmcp.exceptions import ToolError
 from jml_mcp.adapters.files.runbooks import load_runbooks
 from jml_mcp.adapters.graph.in_memory import InMemoryDirectory
 from jml_mcp.adapters.jira.in_memory import InMemoryTicketProvider
+from jml_mcp.adapters.jira.subtasks import InMemorySubtasks
+from jml_mcp.adapters.store.audit import InMemoryAuditStore
 from jml_mcp.core.entities.directory import DirectoryAccount
 from jml_mcp.core.entities.ticket import Ticket
 from jml_mcp.retrieval.keyword_search import KeywordRetriever
 from jml_mcp.server import build_server
+from jml_mcp.tools.step_call import Execution
 
 from ..factories import DOMAIN, USER
 from ..planning import make_approvals, make_planning
@@ -37,16 +40,27 @@ def _server() -> Client:
     planning = make_planning(tickets, directory)
     approvals = make_approvals(planning, tickets)
     runbooks = KeywordRetriever(load_runbooks(RUNBOOKS))
-    return Client(build_server(tickets, directory, planning, approvals, runbooks))
+    execution = Execution(
+        tickets=tickets,
+        plans=planning.plans,
+        engine=planning.engine,
+        settings=planning.settings,
+        audit=InMemoryAuditStore(),
+        writer_for_plan=lambda: directory,
+        subtasks=InMemorySubtasks(tickets),
+    )
+    return Client(build_server(tickets, directory, planning, approvals, runbooks, execution))
 
 
-async def test_the_server_lists_its_tools_and_none_can_approve_or_change_an_account() -> None:
+async def test_the_server_lists_its_tools_and_none_can_approve() -> None:
     async with _server() as client:
         tools = await client.list_tools()
     names = sorted(tool.name for tool in tools)
     assert names == [
         "check_approval",
         "check_user",
+        "execute_step",
+        "get_audit",
         "get_request",
         "plan_joiner",
         "plan_leaver",
@@ -64,14 +78,15 @@ async def test_a_plan_tool_takes_the_ticket_key_and_no_person_or_role() -> None:
             assert list(tool.input_schema["properties"]) == ["issue_key"], tool.name
 
 
-async def test_the_hints_say_which_tools_only_read_and_that_none_destroys() -> None:
+async def test_the_hints_say_which_tools_only_read_and_that_only_one_destroys() -> None:
     async with _server() as client:
         tools = await client.list_tools()
     for tool in tools:
         assert tool.annotations is not None, tool.name
-        writes = tool.name in {"plan_joiner", "plan_leaver", "post_plan"}
+        writes = tool.name in {"plan_joiner", "plan_leaver", "post_plan", "execute_step"}
         assert tool.annotations.read_only_hint is not writes, tool.name
-        assert tool.annotations.read_only_hint or tool.annotations.destructive_hint is False
+        if writes:
+            assert tool.annotations.destructive_hint is (tool.name == "execute_step"), tool.name
 
 
 async def test_the_approval_tools_take_a_plan_id_and_no_approver_or_hash() -> None:
@@ -81,6 +96,13 @@ async def test_the_approval_tools_take_a_plan_id_and_no_approver_or_hash() -> No
     for tool in tools:
         if tool.name in {"post_plan", "check_approval"}:
             assert list(tool.input_schema["properties"]) == ["plan_id"], tool.name
+
+
+async def test_the_executing_tools_take_ids_and_no_person_group_or_time() -> None:
+    async with _server() as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
+    assert list(tools["execute_step"].input_schema["properties"]) == ["plan_id", "step_id"]
+    assert list(tools["get_audit"].input_schema["properties"]) == ["plan_id"]
 
 
 async def test_planning_an_empty_form_returns_questions_not_an_error() -> None:

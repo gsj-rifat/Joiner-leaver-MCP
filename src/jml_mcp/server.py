@@ -11,9 +11,11 @@ from jml_mcp.core.entities.ticket import Ticket
 from jml_mcp.core.interfaces.directory import DirectoryReader
 from jml_mcp.core.interfaces.retriever import Retriever
 from jml_mcp.core.interfaces.tickets import TicketProvider
+from jml_mcp.server_execution import add_execution_tools
 from jml_mcp.tools.approval import Approvals, check_approval, post_plan
 from jml_mcp.tools.plan import Planning, plan_joiner, plan_leaver
 from jml_mcp.tools.read import check_user, get_request, search_runbook
+from jml_mcp.tools.step_call import Execution
 
 # A plan tool stores a plan and touches no account, so it is neither read-only nor destructive.
 _PLAN_HINTS = ToolAnnotations(
@@ -27,6 +29,7 @@ def build_server(
     planning: Planning,
     approvals: Approvals,
     runbooks: Retriever,
+    execution: Execution,
 ) -> FastMCP:
     """Build the server around its providers. Only `infrastructure/container.py` picks them."""
     mcp = FastMCP(name="jml-mcp")
@@ -119,4 +122,5 @@ def build_server(
         """
         return await check_approval(approvals, plan_id)
 
+    add_execution_tools(mcp, execution)
     return mcp

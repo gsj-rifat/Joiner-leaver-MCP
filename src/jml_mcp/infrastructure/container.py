@@ -14,7 +14,9 @@ from jml_mcp.adapters.files.yaml_config import (
 from jml_mcp.adapters.graph.dry_run import DryRunDirectory
 from jml_mcp.adapters.graph.in_memory import InMemoryDirectory
 from jml_mcp.adapters.jira.in_memory import InMemoryTicketProvider
+from jml_mcp.adapters.jira.subtasks import DryRunSubtasks, InMemorySubtasks
 from jml_mcp.adapters.llm.gemini import GeminiClient
+from jml_mcp.adapters.store.audit import InMemoryAuditStore
 from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
 from jml_mcp.core.interfaces.directory import Directory, DirectoryReader
 from jml_mcp.core.interfaces.llm import LLMClient
@@ -28,6 +30,7 @@ from jml_mcp.retrieval.keyword_search import KeywordRetriever
 from jml_mcp.server import build_server
 from jml_mcp.tools.approval import Approvals
 from jml_mcp.tools.plan import Planning
+from jml_mcp.tools.step_call import Execution
 
 
 def build_llm_client(settings: Settings) -> LLMClient:
@@ -45,8 +48,8 @@ def build_ticket_provider(settings: Settings) -> TicketSystem:
 
 
 def build_directory(settings: Settings) -> Directory:
-    """The fake tenant. With DRY_RUN each plan gets a new wrapper that holds only a reader, so
-    nothing can be written. Without it the writer is the fake itself. The one place that decides."""
+    """The fake tenant. With DRY_RUN each step gets a new wrapper that holds only a reader, so
+    nothing can be written. Without it the writer is the fake itself."""
     matrix = load_role_matrix(settings.config_dir / "roles.yaml")
     policy = load_org_policy(settings.config_dir / "policy.yaml")
     seeds = load_directory_seed(settings.config_dir / "demo_directory.yaml")
@@ -80,21 +83,46 @@ def build_planning(
     )
 
 
+def build_approvals(tickets: TicketSystem, planning: Planning) -> Approvals:
+    """One store and one engine for all tools, so an approval is held against the stored plan."""
+    return Approvals(
+        tickets=tickets,
+        directory=planning.directory,
+        plans=planning.plans,
+        engine=planning.engine,
+        settings=planning.settings,
+    )
+
+
+def build_execution(
+    settings: Settings, tickets: TicketSystem, directory: Directory, planning: Planning
+) -> Execution:
+    """The only part that gets writers. With DRY_RUN neither of the two can write."""
+    subtasks = InMemorySubtasks(tickets)
+    return Execution(
+        tickets=tickets,
+        plans=planning.plans,
+        engine=planning.engine,
+        settings=planning.settings,
+        audit=InMemoryAuditStore(),
+        writer_for_plan=directory.writer_for_plan,
+        subtasks=DryRunSubtasks(subtasks) if settings.dry_run else subtasks,
+    )
+
+
 def build_retriever(folder: Path) -> Retriever:
     """Only the read tool gets it. Planning and approvals never see runbook text."""
     return KeywordRetriever(load_runbooks(folder))
 
 
 def build_app(settings: Settings) -> FastMCP:
-    tickets, directory = build_ticket_provider(settings), build_directory(settings).reader
-    planning = build_planning(settings, tickets, directory)
-    # One store and one engine for both, so an approval is held against the plan that was stored.
-    approvals = Approvals(
-        tickets=tickets,
-        directory=directory,
-        plans=planning.plans,
-        engine=planning.engine,
-        settings=planning.settings,
+    tickets, directory = build_ticket_provider(settings), build_directory(settings)
+    planning = build_planning(settings, tickets, directory.reader)
+    return build_server(
+        tickets,
+        directory.reader,
+        planning,
+        build_approvals(tickets, planning),
+        build_retriever(settings.runbook_dir),
+        build_execution(settings, tickets, directory, planning),
     )
-    runbooks = build_retriever(settings.runbook_dir)
-    return build_server(tickets, directory, planning, approvals, runbooks)
