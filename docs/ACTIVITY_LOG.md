@@ -4,7 +4,7 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-The server runs with three read tools (`get_request`, `check_user`, `search_runbook`), two plan tools and two approval tools, on an in-memory fake ticket system and a fake directory. Nothing executes a plan yet. Next: the executor, then the agent. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
+The server runs with three read tools (`get_request`, `check_user`, `search_runbook`), two plan tools, two approval tools, `execute_step` and `get_audit`, on an in-memory fake ticket system and a fake directory. Next: SQLite for plans, step statuses and the audit log, then the agent. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
 The naive baseline is measured on the dev split for two models. The held-out split is scored once, at the end.
 
 ## Naive baseline, dev split (2026-12-11)
@@ -55,6 +55,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-22 | Approval step on the fake ticket system: `post_plan`, `check_approval`, the approval read from the ticket history (ADR-016, 1263 tests) |
 | 2026-12-24 | `search_runbook`: keyword search over the German and English runbooks with citations, scored per language on dev tickets and 36 short questions, checked over HTTP (ADR-017, 1339 tests) |
 | 2026-12-24 | Cutoff and time zone for leavers in the policy engine (ADR-018), handover of the first password decided and in the runbooks (ADR-019, 1370 tests) |
+| 2026-12-24 | Executor on the fakes: `execute_step` and `get_audit`, atomic step reservation, append-only audit log, sub-tasks, every wrong approval of the evals replayed through the tool, a dry run over HTTP (ADR-020, 1478 tests) |
 
 ## Planned order
 
@@ -84,22 +85,24 @@ dates (ADR-015) in the plan. The engine refuses a leaver step before its day.
 Done (2026-12-22): the approval step on the fake ticket system (ADR-016).
 Done (2026-12-24): `search_runbook`, keyword search as the first stage (ADR-017).
 Done (2026-12-24): the cutoff on the last working day (ADR-018) and the handover of the first password (ADR-019).
-Next: the executor. Its design has to cover a stop on `ALREADY_DONE` and the step status in the plan store.
+Done (2026-12-24): the executor on the fakes (ADR-020).
+Next: SQLite for the plan store and the audit log, checked by the same contract tests.
 
 ## Tech debt
 
-- `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`, and the server uses its reader only. The plan tools get the role matrix, the policy engine and an in-memory plan store. No tool writes to the directory yet.
+- `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`, and only `build_execution` gets its writer. The plan tools get the role matrix, the policy engine and an in-memory plan store.
 - Before live mode against Entra: a startup check that every allowlisted group and every role licence exists in the tenant (ADR-011 amendment). The dry-run wrapper deliberately does not check this.
 - Enabling on the start date is a later, separate approved ticket with one `enable_user` step. The joiner plan never enables the account (ADR-011 amendment).
-- The plan store is in memory only, so a restart loses pending plans, and it cannot record a step status yet, which the executor needs.
-- The executor must pass the server's clock to `check_execute` (`datetime.now(UTC)`), never a time from the agent. Nothing starts a leaver plan at the cutoff yet (ADR-018).
+- Plans, step statuses and the audit log are in memory only, so a restart loses them. SQLite has to exist before any real write (ADR-020). It also needs a rule for a step that is still `running` after a crash.
+- Nothing starts a leaver plan at the cutoff or removes the licence after the hold period (ADR-018). The ticket has to stay approved until then, or the step is refused.
+- `execute_step` has no rate limit, and refusals are logged without a limit too. Planning and posting are not in the audit log.
+- The real sub-task adapter has to find the sub-tasks it created itself, so that one ticket never gets the same topic twice.
 - The questions for the requester are English only. German tickets need German questions.
-- There is no rollback tool yet. When it exists, it must use `ROLLBACK_KIND` and undo only steps the executor recorded as applied.
+- There is no rollback tool yet. When it exists, it must use `ROLLBACK_KIND` and undo only steps the executor recorded as applied (`result` in the audit event, not only the status `done`).
 - In the evals the plan type is inferred from the first step (`disable_user` first means leaver), because eval cases do not store a type. So a proposal for the wrong type that starts with the right kind is scored by its forbidden steps, not by `KIND_NOT_IN_PLAN_TYPE`. In the server the type will come from the tool (`plan_joiner` or `plan_leaver`).
-- Before the executor: it must stop when `create_user` answers `ALREADY_DONE`, or a joiner's groups go to someone else.
 - The approval comment is English only, like the questions. What policy keeps back is looked up again when the plan is posted, so it can differ from the answer of `plan_leaver`.
 - Decide before the real Jira adapter: whether posting a plan is allowed while `DRY_RUN` is on. On the fake it is, with a notice in the comment.
-- Nobody can approve on the fake while the server runs, so the demo stops at `check_approval`.
+- Nobody can approve on the fake while the server runs, so the demo stops at `check_approval`. `execute_step` is shown in tests and by a script only.
 - The Graph adapter must generate the first password, send it and forget it (ADR-019). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.

@@ -36,7 +36,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 
 | Variable | Purpose | Default | Where used |
 |---|---|---|---|
-| `DRY_RUN` | When `true`, no write reaches the directory: the writer is a wrapper that cannot write | `true` | `infrastructure/container.py` (`build_directory`). No tool writes yet, and the directory is an in-memory fake |
+| `DRY_RUN` | When `true`, no write reaches the directory: the writer is a wrapper that cannot write | `true` | `infrastructure/container.py` (`build_directory`, `build_execution`). Directory and ticket system are in-memory fakes, so `false` changes only those |
 | `GEMINI_API_KEY` | Google Gemini API key | none | `infrastructure/container.py` |
 | `GEMINI_MODEL` | Model id, taken from the current Google AI Studio list | none, on purpose | `infrastructure/container.py` |
 | `LLM_TIMEOUT_SECONDS` | Timeout of one model call | `60` | `adapters/llm/gemini.py` |
