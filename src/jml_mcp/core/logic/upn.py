@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 import re
 
 _LOCAL_PART = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}", re.ASCII | re.IGNORECASE)

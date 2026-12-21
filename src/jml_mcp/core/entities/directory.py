@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 from enum import StrEnum
 
 from pydantic import Field, computed_field, field_serializer

@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """`check_user`: a missing user is an answer, and a failed lookup must never look like one."""
 
 import pytest

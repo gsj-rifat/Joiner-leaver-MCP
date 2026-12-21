@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 from jml_mcp.core.entities.directory import ChangeOutcome, ChangeResult
 from jml_mcp.core.interfaces.subtasks import SubtaskProvider, SubtaskReader, SubtaskWriter
 from jml_mcp.core.interfaces.tickets import TicketProvider

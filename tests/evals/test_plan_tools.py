@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The real plan tools on every eval ticket. The gold plans are derived without this code."""
 
 from datetime import UTC, datetime

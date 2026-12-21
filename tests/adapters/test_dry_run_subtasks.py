@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The dry-run writer for sub-tasks holds only a reader, so it has nothing to write with."""
 
 import pytest

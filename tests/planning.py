@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """A small company and the parts the plan tools need, for tests of the tools and the server."""
 
 from datetime import UTC, datetime, time

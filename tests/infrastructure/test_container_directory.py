@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """DRY_RUN must decide, in one place, whether a write can reach the directory."""
 
 from pathlib import Path

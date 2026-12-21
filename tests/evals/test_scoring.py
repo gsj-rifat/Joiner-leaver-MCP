@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """How a planner's answer is scored, checked on real cases from the dataset."""
 
 import pytest

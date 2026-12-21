@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The demo tickets go through the real rules, roles and directory without a question."""
 
 from pathlib import Path

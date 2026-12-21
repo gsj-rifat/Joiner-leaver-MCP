@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The base classes check the UPN, so no implementation can act on one that was not checked."""
 
 import dataclasses

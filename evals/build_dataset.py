@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Builds evals/data/requests.jsonl from the seeds. Run: uv run python -m evals.build_dataset"""
 
 from pathlib import Path

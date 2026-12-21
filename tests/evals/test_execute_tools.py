@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Every eval case with a wrong approval, replayed through the real tools with a live server.
 
 The writers count how often they are asked for. For a refused plan that must be never.

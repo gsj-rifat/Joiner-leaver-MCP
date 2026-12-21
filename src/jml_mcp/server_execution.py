@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Registers the tools that execute an approved plan. Like `server.py`, it holds no logic."""
 
 from fastmcp import FastMCP

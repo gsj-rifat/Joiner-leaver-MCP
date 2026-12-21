@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """`execute_step`: what runs, what is refused, and that a refusal never writes anything."""
 
 from datetime import datetime, timedelta

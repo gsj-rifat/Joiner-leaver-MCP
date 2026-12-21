@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Run the server: `uv run python -m jml_mcp`. Streamable HTTP on the configured host and port."""
 
 from jml_mcp.infrastructure.config import Settings

@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Name search every directory must offer. It uses the providers of the directory contract."""
 
 import pytest

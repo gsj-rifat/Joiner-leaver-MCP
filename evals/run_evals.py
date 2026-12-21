@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Scores a planner on the eval set. Run: uv run python -m evals.run_evals --planner oracle"""
 
 import argparse

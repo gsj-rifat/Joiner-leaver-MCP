@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The only place where concrete classes are chosen and wired together."""
 
 from pathlib import Path

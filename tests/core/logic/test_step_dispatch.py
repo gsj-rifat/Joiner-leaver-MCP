@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """A plan step becomes exactly one directory call. The policy engine checks policy, not this."""
 
 from typing import Any

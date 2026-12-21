@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Behaviour every directory that really writes must show. Add a real provider to FACTORIES.
 
 The dry-run wrapper is not in this list on purpose: it never changes anything, so it has

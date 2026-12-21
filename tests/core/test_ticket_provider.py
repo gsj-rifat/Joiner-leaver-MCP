@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The base class checks the key, so no implementation can build a URL from an unchecked one."""
 
 from datetime import UTC, datetime

@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Approval tools. They show a plan on its ticket and read who approved it. They cannot approve."""
 
 from dataclasses import dataclass

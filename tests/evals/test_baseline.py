@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 import re
 
 from evals.baseline import NaivePlanner, build_system_prompt, render_ticket

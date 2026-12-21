@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The base class checks what an implementation loads, so a changed record is never handed on."""
 
 import pytest

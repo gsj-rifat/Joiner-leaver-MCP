@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The checks the project promises must really run in CI, and over all of the code."""
 
 import tomllib

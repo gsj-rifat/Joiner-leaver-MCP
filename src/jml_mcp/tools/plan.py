@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Plan tools. They read the ticket and the directory, and store a plan. They change no account."""
 
 from collections.abc import Callable

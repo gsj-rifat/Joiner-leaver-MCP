@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Data contracts of the eval set. `Seed` is what a human writes, `EvalCase` is what gets scored."""
 
 from datetime import date

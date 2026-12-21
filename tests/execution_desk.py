@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """One approved plan and everything around it, for tests of the tools that execute."""
 
 import asyncio

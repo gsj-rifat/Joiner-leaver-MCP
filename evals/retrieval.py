@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Scores a runbook search against the sections a good answer is based on. No I/O but the load."""
 
 from collections import Counter

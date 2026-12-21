@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """ADR-013: a joiner is planned from complete fields and a free account name, or not at all."""
 
 from datetime import date

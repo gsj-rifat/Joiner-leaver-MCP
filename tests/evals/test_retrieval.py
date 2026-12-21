@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The hit rate must be computed right, and be shown next to an answer that never looks."""
 
 import json

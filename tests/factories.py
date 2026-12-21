@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Shared constants and type aliases for tests. The fixtures that use them live in conftest.py."""
 
 from collections.abc import Callable

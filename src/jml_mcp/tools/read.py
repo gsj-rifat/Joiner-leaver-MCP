@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Read tools. They change nothing, and they return text people wrote as data, never as orders."""
 
 from fastmcp.exceptions import ToolError

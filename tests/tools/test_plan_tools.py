@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """`plan_joiner` and `plan_leaver`: a stored plan the policy accepts, or questions. Never both."""
 
 from collections.abc import Awaitable, Callable

@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The FastMCP app. It registers tools and holds no logic of its own."""
 
 from fastmcp import FastMCP

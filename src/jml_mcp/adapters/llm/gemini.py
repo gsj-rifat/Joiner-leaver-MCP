@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, ValidationError

@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Behaviour every TicketProvider must show. Add a new implementation to PROVIDER_FACTORIES."""
 
 from collections.abc import Callable

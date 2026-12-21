@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """What an approver reads on the ticket. It has to say everything the approval covers."""
 
 from datetime import date

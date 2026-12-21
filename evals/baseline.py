@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The naive baseline: one prompt, one model call. The real agent is measured against it.
 
 It gets the step vocabulary, the process outline and the role matrix pasted into the prompt.

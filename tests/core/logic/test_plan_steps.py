@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The steps of a plan come from the role matrix or the account, in an order that is safe."""
 
 from datetime import date

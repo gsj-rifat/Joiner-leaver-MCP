@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 import unicodedata
 
 _KEPT_CONTROLS = {"\n", "\t"}

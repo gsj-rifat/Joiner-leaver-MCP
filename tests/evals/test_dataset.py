@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The eval set must be valid, in sync with its seeds, and safe by construction."""
 
 import re

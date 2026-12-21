@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The kind tables that plan types and reversibility come from (ADR-006, second amendment)."""
 
 import pytest

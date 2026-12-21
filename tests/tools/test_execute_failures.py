@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """`execute_step` when something goes wrong: retries, lost answers, two calls at once."""
 
 import asyncio

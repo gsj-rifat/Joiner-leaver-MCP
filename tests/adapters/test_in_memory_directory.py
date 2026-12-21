@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """What is specific to the fake: failure injection and the rules it copies from Graph."""
 
 import pytest

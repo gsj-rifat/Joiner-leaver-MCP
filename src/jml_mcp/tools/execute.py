@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The tools that execute an approved plan. The policy engine decides, for every single step."""
 
 import asyncio

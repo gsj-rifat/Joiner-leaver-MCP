@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """A directory that only records what it is asked, for tests of the layers above it."""
 
 from jml_mcp.core.entities.directory import ChangeOutcome, ChangeResult, DirectoryAccount

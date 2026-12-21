@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 from jml_mcp.core.entities.plan import Step, StepKind
 from jml_mcp.core.entities.policy import PolicySettings, Violation, ViolationCode
 from jml_mcp.core.logic.step_kinds import ROLE_SCOPED_KINDS

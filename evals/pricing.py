@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Gemini API prices in USD per 1 million tokens, for cost estimates only.
 
 Source: Google AI Studio pricing page, read on 2026-12-11. The 3.6 and 3.8 Flash and the Gemini 4

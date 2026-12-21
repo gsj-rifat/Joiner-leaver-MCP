@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The dry-run layer must never change the directory behind it and never claim it did."""
 
 from collections.abc import Awaitable, Callable

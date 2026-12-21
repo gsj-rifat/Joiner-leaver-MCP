@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 from jml_mcp.core.entities.plan import Plan, Step, StepStatus
 from jml_mcp.core.entities.policy import PolicySettings, Violation, ViolationCode
 from jml_mcp.core.logic.param_rules import shape_violations, value_violations

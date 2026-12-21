@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """An approval covers the plan that was on the ticket when it was given, or it is no approval."""
 
 from datetime import UTC, datetime, timedelta

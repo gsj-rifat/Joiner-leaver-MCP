@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 from types import MappingProxyType
 
 from jml_mcp.core.entities.plan import StepKind

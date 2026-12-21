@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """`get_audit` shows what happened to a plan, without a name or a word of the ticket."""
 
 import pytest

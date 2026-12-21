@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """An approved leaver plan still waits: nobody is locked out early, no mailbox is lost early."""
 
 from datetime import UTC, date, datetime, time, timedelta

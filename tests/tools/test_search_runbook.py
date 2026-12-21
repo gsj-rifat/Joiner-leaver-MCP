@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """`search_runbook`: thin, read-only, and out of reach of the code that decides."""
 
 import ast

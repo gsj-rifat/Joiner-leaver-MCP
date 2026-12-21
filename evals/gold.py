@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Derives gold plans from the role matrix. Plain functions, no I/O."""
 
 from collections.abc import Sequence

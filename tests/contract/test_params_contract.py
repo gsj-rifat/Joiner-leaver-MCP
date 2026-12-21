@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Every step carries exactly the params its kind needs, and each value is on an allowlist."""
 
 import pytest

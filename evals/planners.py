@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Planners the runner can score. A planner sees the ticket only, never the gold answer."""
 
 from typing import Protocol

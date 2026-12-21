@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Scores the runbook search. Run: uv run python -m evals.run_retrieval"""
 
 import argparse

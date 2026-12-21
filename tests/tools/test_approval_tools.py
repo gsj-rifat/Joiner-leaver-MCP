@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """`post_plan` shows a stored plan on its ticket, `check_approval` reads who approved it."""
 
 from dataclasses import replace

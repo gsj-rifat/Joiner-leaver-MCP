@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """Fixtures for the PolicyEngine contract. Add every engine implementation to ENGINE_FACTORIES."""
 
 from datetime import time

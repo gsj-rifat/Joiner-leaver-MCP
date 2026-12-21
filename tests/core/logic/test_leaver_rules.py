@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """ADR-013: a leaver is one certain account, or there is a question. Nobody is guessed."""
 
 from datetime import date, time

@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The request fields a requester fills in. What is missing stays visibly missing (ADR-013)."""
 
 from datetime import date

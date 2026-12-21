@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """One place that turns provider errors into tool errors. The details never reach the caller."""
 
 import math

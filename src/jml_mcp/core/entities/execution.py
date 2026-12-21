@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 from .audit import AuditEvent
 from .base import FrozenModel
 from .directory import ChangeOutcome

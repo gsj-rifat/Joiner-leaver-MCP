@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """How every PlanStore moves a step: one call reserves it, and only that call can finish it."""
 
 import asyncio

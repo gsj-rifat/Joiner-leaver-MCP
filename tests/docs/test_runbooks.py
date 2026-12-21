@@ -1,3 +1,6 @@
+# Copyright 2026 Golam Sarowar Jahan Rifat
+# SPDX-License-Identifier: Apache-2.0
+
 """The runbooks are what the agent will search and cite, so they must agree with the config."""
 
 import re
