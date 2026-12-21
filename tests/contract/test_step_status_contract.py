@@ -4,6 +4,7 @@
 """How every PlanStore moves a step: one call reserves it, and only that call can finish it."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -20,11 +21,14 @@ RESULTS = [S.DONE, S.SIMULATED, S.FAILED, S.BLOCKED]
 
 @pytest.fixture(params=STORE_FACTORIES, ids=lambda factory: factory.__name__)
 async def store(
-    request: pytest.FixtureRequest, make_plan: PlanFactory, make_step: StepFactory
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+    make_plan: PlanFactory,
+    make_step: StepFactory,
 ) -> PlanStore:
     """Holds plan-1 and plan-2, each with the steps s1 and s2."""
     factory: StoreFactory = request.param
-    store = factory()
+    store = factory(tmp_path)
     for plan_id in ("plan-1", "plan-2"):
         await store.save(make_plan(plan_id=plan_id, steps=(make_step("s1"), make_step("s2"))))
     return store
@@ -105,7 +109,9 @@ async def test_a_step_cannot_finish_with_a_status_that_is_no_result(
     assert (await _statuses(store))[0] is S.RUNNING
 
 
-@pytest.mark.parametrize(("plan_id", "step_id"), [("plan-9", "s1"), ("plan-1", "s9")])
+@pytest.mark.parametrize(
+    ("plan_id", "step_id"), [("plan-9", "s1"), ("plan-1", "s9"), ("plan-1", "9\ud800")]
+)
 async def test_an_unknown_plan_or_step_is_not_found_and_not_echoed(
     store: PlanStore, plan_id: str, step_id: str
 ) -> None:

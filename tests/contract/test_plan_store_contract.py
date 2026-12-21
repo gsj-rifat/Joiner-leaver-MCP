@@ -5,24 +5,37 @@
 
 import asyncio
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
 from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
+from jml_mcp.adapters.store.sqlite_db import Database
+from jml_mcp.adapters.store.sqlite_plans import SqlitePlanStore
 from jml_mcp.core.entities.plan import StepKind, StepStatus
 from jml_mcp.core.interfaces.plans import PlanExists, PlanNotFound, PlanNotNew, PlanStore
 from jml_mcp.core.logic.plan_hash import plan_hash
 
 from ..factories import PlanFactory, StepFactory
 
-StoreFactory = Callable[[], PlanStore]
-STORE_FACTORIES: list[StoreFactory] = [InMemoryPlanStore]
+StoreFactory = Callable[[Path], PlanStore]
+
+
+def in_memory(folder: Path) -> PlanStore:
+    return InMemoryPlanStore()
+
+
+def sqlite(folder: Path) -> PlanStore:
+    return SqlitePlanStore(Database(folder / "plans.db"))
+
+
+STORE_FACTORIES: list[StoreFactory] = [in_memory, sqlite]
 
 
 @pytest.fixture(params=STORE_FACTORIES, ids=lambda factory: factory.__name__)
-def store(request: pytest.FixtureRequest) -> PlanStore:
+def store(request: pytest.FixtureRequest, tmp_path: Path) -> PlanStore:
     factory: StoreFactory = request.param
-    return factory()
+    return factory(tmp_path)
 
 
 async def test_a_saved_plan_comes_back_whole_with_its_hash(
@@ -46,7 +59,7 @@ async def test_plans_are_kept_apart(store: PlanStore, make_plan: PlanFactory) ->
     assert (await store.get("plan-2")).plan == second
 
 
-@pytest.mark.parametrize("plan_id", ["plan-9", "PLAN-1", "plan-1 ", ""])
+@pytest.mark.parametrize("plan_id", ["plan-9", "PLAN-1", "plan-1 ", "", "\ud800", "plan-1\0"])
 async def test_an_unknown_id_is_not_found_and_not_echoed(
     store: PlanStore, make_plan: PlanFactory, plan_id: str
 ) -> None:
