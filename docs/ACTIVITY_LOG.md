@@ -56,6 +56,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-24 | `search_runbook`: keyword search over the German and English runbooks with citations, scored per language on dev tickets and 36 short questions, checked over HTTP (ADR-017, 1339 tests) |
 | 2026-12-24 | Cutoff and time zone for leavers in the policy engine (ADR-018), handover of the first password decided and in the runbooks (ADR-019, 1370 tests) |
 | 2026-12-24 | Executor on the fakes: `execute_step` and `get_audit`, atomic step reservation, append-only audit log, sub-tasks, every wrong approval of the evals replayed through the tool, a dry run over HTTP (ADR-020, 1478 tests) |
+| 2026-12-24 | Copyright and SPDX license header in every non-empty Python file, author named in the README license section |
 
 ## Planned order
 

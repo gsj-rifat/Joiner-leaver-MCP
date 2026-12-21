@@ -62,7 +62,9 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Copyright 2026 Golam Sarowar Jahan Rifat. Licensed under the Apache License 2.0.
+If you share this project or a modified version, keep the copyright notices and the credits in [NOTICE](NOTICE).
+See [LICENSE](LICENSE) for the full terms.
 
 ## Disclaimer
 
