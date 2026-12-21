@@ -5,23 +5,36 @@
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from jml_mcp.adapters.store.audit import InMemoryAuditStore
+from jml_mcp.adapters.store.sqlite_audit import SqliteAuditStore
+from jml_mcp.adapters.store.sqlite_db import Database
 from jml_mcp.core.entities.audit import AuditEvent, AuditOutcome
 from jml_mcp.core.interfaces.audit import AuditError, AuditStore
 
-AuditFactory = Callable[[], AuditStore]
-AUDIT_FACTORIES: list[AuditFactory] = [InMemoryAuditStore]
+AuditFactory = Callable[[Path], AuditStore]
+
+
+def in_memory(folder: Path) -> AuditStore:
+    return InMemoryAuditStore()
+
+
+def sqlite(folder: Path) -> AuditStore:
+    return SqliteAuditStore(Database(folder / "audit.db"))
+
+
+AUDIT_FACTORIES: list[AuditFactory] = [in_memory, sqlite]
 NOON = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture(params=AUDIT_FACTORIES, ids=lambda factory: factory.__name__)
-def audit(request: pytest.FixtureRequest) -> AuditStore:
+def audit(request: pytest.FixtureRequest, tmp_path: Path) -> AuditStore:
     factory: AuditFactory = request.param
-    return factory()
+    return factory(tmp_path)
 
 
 def _event(event_id: str = "e1", **overrides: Any) -> AuditEvent:
@@ -52,7 +65,8 @@ async def test_plans_are_kept_apart_and_an_unknown_one_has_no_events(audit: Audi
     await audit.append(_event("e1"))
     await audit.append(_event("e2", plan_id="plan-2"))
     assert [event.event_id for event in await audit.events("plan-2")] == ["e2"]
-    assert await audit.events("plan-9") == ()
+    for unknown in ("plan-9", "\ud800"):
+        assert await audit.events(unknown) == ()
 
 
 async def test_a_written_event_can_never_be_replaced(audit: AuditStore) -> None:
