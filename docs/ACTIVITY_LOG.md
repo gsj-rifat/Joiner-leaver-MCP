@@ -4,7 +4,7 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-The server runs with three read tools (`get_request`, `check_user`, `search_runbook`), two plan tools, two approval tools, `execute_step` and `get_audit`, on an in-memory fake ticket system and a fake directory. Next: SQLite for plans, step statuses and the audit log, then the agent. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
+The server runs with three read tools (`get_request`, `check_user`, `search_runbook`), two plan tools, two approval tools, `execute_step` and `get_audit`, on an in-memory fake ticket system and a fake directory. With `DATABASE_PATH` set, plans, step statuses and the audit log survive a restart. Next: the agent. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
 The naive baseline is measured on the dev split for two models. The held-out split is scored once, at the end.
 
 ## Naive baseline, dev split (2026-12-11)
@@ -56,6 +56,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-24 | `search_runbook`: keyword search over the German and English runbooks with citations, scored per language on dev tickets and 36 short questions, checked over HTTP (ADR-017, 1339 tests) |
 | 2026-12-24 | Cutoff and time zone for leavers in the policy engine (ADR-018), handover of the first password decided and in the runbooks (ADR-019, 1370 tests) |
 | 2026-12-24 | Executor on the fakes: `execute_step` and `get_audit`, atomic step reservation, append-only audit log, sub-tasks, every wrong approval of the evals replayed through the tool, a dry run over HTTP (ADR-020, 1478 tests) |
+| 2026-12-26 | SQLite file for plans, step statuses and the audit log, one server per file, interrupted steps released at the start, checked by killing a real server (ADR-021, 1553 tests) |
 | 2026-12-24 | Copyright and SPDX license header in every non-empty Python file, author named in the README license section |
 | 2026-12-26 | Dependency upgrade: google-genai 3.9.0 to 3.12.0 (same requests and errors as before against a local fake server, no live call), mypy 2.4.1 to 2.5.0, PyYAML 6.0.4 to 6.0.5, types-PyYAML, uv-build 0.14 allowed (1478 tests) |
 
@@ -88,14 +89,17 @@ Done (2026-12-22): the approval step on the fake ticket system (ADR-016).
 Done (2026-12-24): `search_runbook`, keyword search as the first stage (ADR-017).
 Done (2026-12-24): the cutoff on the last working day (ADR-018) and the handover of the first password (ADR-019).
 Done (2026-12-24): the executor on the fakes (ADR-020).
-Next: SQLite for the plan store and the audit log, checked by the same contract tests.
+Done (2026-12-26): SQLite for the plan store and the audit log (ADR-021).
 
 ## Tech debt
 
-- `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`, and only `build_execution` gets its writer. The plan tools get the role matrix, the policy engine and an in-memory plan store.
+- `container.py` wires the LLM client, the in-memory ticket provider and the server. `build_directory` wires the fake tenant and `DRY_RUN`, and only `build_execution` gets its writer. The plan tools get the role matrix, the policy engine and the plan store that `build_stores` picks.
 - Before live mode against Entra: a startup check that every allowlisted group and every role licence exists in the tenant (ADR-011 amendment). The dry-run wrapper deliberately does not check this.
 - Enabling on the start date is a later, separate approved ticket with one `enable_user` step. The joiner plan never enables the account (ADR-011 amendment).
-- Plans, step statuses and the audit log are in memory only, so a restart loses them. SQLite has to exist before any real write (ADR-020). It also needs a rule for a step that is still `running` after a crash.
+- With the Graph adapter: refuse to start with `DRY_RUN=false` against Entra and no `DATABASE_PATH` (ADR-021).
+- Plans in the database hold names and are never deleted. Real people's data needs a retention rule first.
+- Nothing makes a change to the audit file by hand visible. A hash chain over the events would.
+- `container.py` is close to the limit of 150 lines. Split it before the next adapter is wired.
 - Nothing starts a leaver plan at the cutoff or removes the licence after the hold period (ADR-018). The ticket has to stay approved until then, or the step is refused.
 - `execute_step` has no rate limit, and refusals are logged without a limit too. Planning and posting are not in the audit log.
 - The real sub-task adapter has to find the sub-tasks it created itself, so that one ticket never gets the same topic twice.

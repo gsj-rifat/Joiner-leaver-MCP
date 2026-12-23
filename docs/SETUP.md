@@ -42,6 +42,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `LLM_TIMEOUT_SECONDS` | Timeout of one model call | `60` | `adapters/llm/gemini.py` |
 | `TICKET_BACKEND` | Where tickets come from. Only `memory` (synthetic demo tickets) exists | `memory` | `infrastructure/container.py` |
 | `CONFIG_DIR` | Folder with `roles.yaml`, `policy.yaml`, `demo_tickets.yaml` and `demo_directory.yaml` | `config` | `infrastructure/container.py` |
+| `DATABASE_PATH` | SQLite file for plans, step statuses and the audit log. The file is created if it is missing, its folder is not. It holds names, so keep it private and off network drives. One server per file | none: in memory, a restart loses everything | `infrastructure/container.py` (`build_stores`) |
 | `RUNBOOK_DIR` | Folder with the runbooks, `topic.de.md` and `topic.en.md`. Read once at startup, which fails if the two languages do not have the same sections | `docs/runbooks` | `infrastructure/container.py` |
 | `MCP_HOST` | Address the server binds to. Keep it local until inbound authentication exists | `127.0.0.1` | `__main__.py` |
 | `MCP_PORT` | Port of the server | `8000` | `__main__.py` |
