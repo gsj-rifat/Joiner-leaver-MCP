@@ -20,5 +20,6 @@ class Settings(BaseSettings):
     ticket_backend: Literal["memory"] = "memory"  # "jira" is added with the real adapter
     config_dir: Path = Path("config")
     runbook_dir: Path = Path("docs/runbooks")
+    database_path: Path | None = None  # None: plans and audit log are lost at a restart
     mcp_host: str = "127.0.0.1"  # local only by default, a deployment sets it on purpose
     mcp_port: int = 8000
