@@ -8,9 +8,9 @@ Fictional company: Alderfeld Maschinenbau GmbH. All content is synthetic. German
 1. The manager opens a leaver request in Jira with the person's name and the last working day.
 2. IT finds exactly one matching person in the directory. If two people share the name, or the name and the account name do not match, IT asks the requester. IT never guesses who is meant.
 3. IT builds a plan and posts it on the ticket. An approver moves the ticket to Approved (see [approvals](approvals.en.md#who-approves)).
-4. On the last working day, from 18:00, IT disables the account, revokes all sign-in sessions and removes all group memberships.
-5. IT opens two sub-tasks: [device return](#device-return) and [mailbox handover](#mailbox-handover).
-6. After the [hold period](#hold-period) IT removes the licence.
+4. From 18:00 Berlin time on the last working day, IT runs the approved steps to disable the account, revoke sign-in sessions and remove the permitted group memberships. The cutoff does not start the work automatically.
+5. IT opens a [mailbox handover](#mailbox-handover) sub-task. IT also requests [device return](#device-return) unless the role is known to have no equipment.
+6. Keep the ticket Approved through the [hold period](#hold-period). IT then removes the permitted licences. IT reviews any groups or licences excluded from the plan separately.
 7. IT verifies the result and closes the ticket with a comment.
 
 Nobody loses access before 18:00 on the last working day, so the last shift can be finished. If someone has to be locked out at once, IT does it by hand in Entra. That is not part of this process.
@@ -20,7 +20,7 @@ This process only disables accounts. It never deletes a user. Permanent deletion
 <a id="hold-period"></a>
 ## Hold period
 
-The licence stays assigned for 30 days after the last working day. This keeps the mailbox available for the handover. When the 30 days have passed, IT removes the licence. The hold period is a company setting and can be changed by the IT lead.
+The licence stays assigned for the mailbox handover. IT may remove it from 00:00 Berlin time on the date 30 days after the last working day, never before the access cutoff. The hold period is a company setting and can be changed by the IT lead.
 
 <a id="device-return"></a>
 ## Device return

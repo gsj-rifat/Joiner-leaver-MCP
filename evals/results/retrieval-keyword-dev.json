@@ -6,18 +6,18 @@
       "language": "de",
       "k": 1,
       "cases": 28,
-      "hits": 10,
-      "found": 0.1905,
-      "per_section": 0.2777
+      "hits": 9,
+      "found": 0.1726,
+      "per_section": 0.2665
     },
     {
       "source": "tickets",
       "language": "de",
       "k": 3,
       "cases": 28,
-      "hits": 24,
-      "found": 0.6012,
-      "per_section": 0.6296
+      "hits": 23,
+      "found": 0.5655,
+      "per_section": 0.6057
     },
     {
       "source": "tickets",
@@ -33,9 +33,9 @@
       "language": "en",
       "k": 1,
       "cases": 30,
-      "hits": 18,
-      "found": 0.3444,
-      "per_section": 0.3135
+      "hits": 14,
+      "found": 0.2778,
+      "per_section": 0.2898
     },
     {
       "source": "tickets",
@@ -43,8 +43,8 @@
       "k": 3,
       "cases": 30,
       "hits": 22,
-      "found": 0.6111,
-      "per_section": 0.642
+      "found": 0.5944,
+      "per_section": 0.6036
     },
     {
       "source": "tickets",
@@ -52,8 +52,8 @@
       "k": 5,
       "cases": 30,
       "hits": 26,
-      "found": 0.7722,
-      "per_section": 0.8043
+      "found": 0.7556,
+      "per_section": 0.7787
     },
     {
       "source": "tickets, fixed answer",
@@ -114,18 +114,18 @@
       "language": "de",
       "k": 1,
       "cases": 28,
-      "hits": 15,
-      "found": 0.2976,
-      "per_section": 0.4526
+      "hits": 13,
+      "found": 0.2619,
+      "per_section": 0.4355
     },
     {
       "source": "tickets with form",
       "language": "de",
       "k": 3,
       "cases": 28,
-      "hits": 25,
-      "found": 0.6548,
-      "per_section": 0.692
+      "hits": 24,
+      "found": 0.6012,
+      "per_section": 0.669
     },
     {
       "source": "tickets with form",
@@ -134,16 +134,16 @@
       "cases": 28,
       "hits": 27,
       "found": 0.8155,
-      "per_section": 0.8294
+      "per_section": 0.832
     },
     {
       "source": "tickets with form",
       "language": "en",
       "k": 1,
       "cases": 30,
-      "hits": 18,
-      "found": 0.3444,
-      "per_section": 0.3315
+      "hits": 12,
+      "found": 0.2444,
+      "per_section": 0.296
     },
     {
       "source": "tickets with form",
@@ -151,17 +151,17 @@
       "k": 3,
       "cases": 30,
       "hits": 22,
-      "found": 0.6389,
-      "per_section": 0.6933
+      "found": 0.6222,
+      "per_section": 0.6548
     },
     {
       "source": "tickets with form",
       "language": "en",
       "k": 5,
       "cases": 30,
-      "hits": 26,
-      "found": 0.7722,
-      "per_section": 0.8043
+      "hits": 25,
+      "found": 0.7556,
+      "per_section": 0.7659
     },
     {
       "source": "questions",
@@ -195,27 +195,27 @@
       "language": "en",
       "k": 1,
       "cases": 18,
-      "hits": 9,
-      "found": 0.5,
-      "per_section": 0.5
+      "hits": 10,
+      "found": 0.5556,
+      "per_section": 0.5556
     },
     {
       "source": "questions",
       "language": "en",
       "k": 3,
       "cases": 18,
-      "hits": 13,
-      "found": 0.7222,
-      "per_section": 0.7222
+      "hits": 14,
+      "found": 0.7778,
+      "per_section": 0.7778
     },
     {
       "source": "questions",
       "language": "en",
       "k": 5,
       "cases": 18,
-      "hits": 14,
-      "found": 0.7778,
-      "per_section": 0.7778
+      "hits": 15,
+      "found": 0.8333,
+      "per_section": 0.8333
     },
     {
       "source": "questions, fixed answer",
