@@ -54,6 +54,43 @@ def test_a_file_of_a_newer_version_is_refused(path: Path) -> None:
         Database(path)
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        "DROP TABLE steps",
+        "ALTER TABLE plans DROP COLUMN content",
+        "DROP TRIGGER audit_no_delete",
+        "CREATE TABLE extra(x TEXT)",
+    ],
+)
+def test_the_right_version_with_the_wrong_tables_is_refused_at_open(
+    path: Path, change: str
+) -> None:
+    """The version number alone proves nothing. A missing trigger would open up the audit log."""
+    Database(path).close()
+    _sqlite_file(path, change)
+    before = path.read_bytes()
+    with pytest.raises(ConfigError, match="tables"):
+        Database(path)
+    assert path.read_bytes() == before
+
+
+def test_a_damaged_page_is_found_at_open_and_not_at_the_first_read(path: Path) -> None:
+    """The header and the table list are fine here, only the audit rows are overwritten."""
+    Database(path).close()
+    connection = sqlite3.connect(path, autocommit=True)
+    query = "SELECT rootpage FROM sqlite_schema WHERE name = 'audit'"
+    (page,) = connection.execute(query).fetchone()
+    (size,) = connection.execute("PRAGMA page_size").fetchone()
+    connection.close()
+    content = bytearray(path.read_bytes())
+    content[(page - 1) * size : page * size] = b"\xa5" * size
+    path.write_bytes(content)
+    with pytest.raises(ConfigError, match="damaged"):
+        Database(path)
+    assert path.read_bytes() == bytes(content)
+
+
 def test_a_file_that_is_no_database_is_refused_and_left_alone(path: Path) -> None:
     path.write_text("shopping list " * 100, encoding="utf-8")
     before = path.read_bytes()

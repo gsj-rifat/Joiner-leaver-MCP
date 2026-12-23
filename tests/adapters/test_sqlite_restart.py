@@ -3,6 +3,7 @@
 
 """What is left after the server stopped, also when it was killed in the middle of a step."""
 
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -132,6 +133,15 @@ async def test_an_account_created_just_before_the_crash_needs_a_person(path: Pat
     assert (await desk.statuses())["s1"] is S.BLOCKED
 
 
+def _damage_plan_1(connection: sqlite3.Connection) -> None:
+    """The trigger comes back afterwards, because a file without it is refused at the start."""
+    query = "SELECT sql FROM sqlite_schema WHERE name = 'plans_no_update'"
+    (trigger,) = connection.execute(query).fetchone()
+    connection.execute("DROP TRIGGER plans_no_update")
+    connection.execute("UPDATE plans SET content = 'x' WHERE plan_id = 'plan-1'")
+    connection.execute(trigger)
+
+
 async def test_a_damaged_plan_does_not_stop_the_start(path: Path, make_plan: PlanFactory) -> None:
     """The other plans still work. The damaged one is refused when somebody asks for it."""
     stores = open_stores(path)
@@ -139,9 +149,6 @@ async def test_a_damaged_plan_does_not_stop_the_start(path: Path, make_plan: Pla
     await stores.plans.save(make_plan(plan_id="plan-2"))
     for plan_id in ("plan-1", "plan-2"):
         await stores.plans.claim_step(plan_id, "s1", S.PENDING)
-    stores.database.run_now(lambda c: c.execute("DROP TRIGGER plans_no_update"))
-    stores.database.run_now(
-        lambda c: c.execute("UPDATE plans SET content = 'x' WHERE plan_id = 'plan-1'")
-    )
+    stores.database.run_now(_damage_plan_1)
     stores.close()
     assert await _statuses(open_stores(path), "plan-2") == [S.FAILED]

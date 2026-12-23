@@ -7,7 +7,7 @@ import asyncio
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from jml_mcp.core.logic.settings_builder import ConfigError
@@ -102,5 +102,31 @@ def _check_or_create(connection: sqlite3.Connection) -> None:
         raise ConfigError("the file in DATABASE_PATH is not a jml-mcp database")
     elif version != VERSION:
         raise ConfigError("the file in DATABASE_PATH has a version this server does not know")
-    elif connection.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+    elif _layout(connection) != _expected_layout():
+        raise ConfigError("the file in DATABASE_PATH does not have the tables of its version")
+    elif not _is_sound(connection):
         raise ConfigError("the file in DATABASE_PATH is damaged")
+
+
+def _layout(connection: sqlite3.Connection) -> list[tuple[str, str]]:
+    """Every table, index and trigger with its full definition, without SQLite's own ones."""
+    query = "SELECT name, sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY name"
+    return connection.execute(query).fetchall()
+
+
+def _expected_layout() -> list[tuple[str, str]]:
+    """Built from the same statements, so it can never differ from what a new file gets."""
+    with closing(sqlite3.connect(":memory:", autocommit=True)) as fresh:
+        for statement in _SCHEMA:
+            fresh.execute(statement)
+        return _layout(fresh)
+
+
+def _is_sound(connection: sqlite3.Connection) -> bool:
+    """Reads every page. A bad one is reported as a row or as an error, depending on where it is."""
+    try:
+        return connection.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+    except sqlite3.DatabaseError as error:
+        if error.sqlite_errorcode == sqlite3.SQLITE_CORRUPT:
+            return False
+        raise
