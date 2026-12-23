@@ -211,7 +211,7 @@ See [HOME.md](HOME.md) for the overview.
 - **One server per file:** The server locks the file for as long as it runs. A second one does not start. The operating system drops the lock when the process ends, also after a crash.
 - **Durability:** `synchronous=EXTRA`. SQLite's documentation does not promise that a commit with `FULL` survives a power cut in the default journal mode. A write took about 15 ms on the development machine.
 - **What the database enforces:** Triggers refuse to change or delete an audit event and to change a stored plan, also through `INSERT OR REPLACE`. They stop a mistake in code. They do not stop a person who can edit the file, who could remove the trigger first. A changed plan is still caught by its hash, a changed status or event is not.
-- **Unknown files:** A file of another program, of a newer version, or a damaged one stops the start and is not changed. A single plan that cannot be read is refused when somebody asks for it, so it does not block the others.
+- **Unknown files:** A file of another program, of a newer version, with other tables or triggers than its version has, or with a damaged page stops the start and is not changed. A single plan that cannot be read is refused when somebody asks for it, so it does not block the others.
 - **Alternatives for the crash:** A person releases the step with a command (a leaver keeps access until someone notices); release it after some minutes (a slow call may still be running, so a step could run twice).
 - **Other alternatives:** `aiosqlite` or SQLAlchemy (one more dependency for three tables); always writing a file (every local run would leave names on the disk); WAL mode (made for many readers, and there is one server).
 - **Consequences:**

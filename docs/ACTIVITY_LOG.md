@@ -57,6 +57,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-24 | Cutoff and time zone for leavers in the policy engine (ADR-018), handover of the first password decided and in the runbooks (ADR-019, 1370 tests) |
 | 2026-12-24 | Executor on the fakes: `execute_step` and `get_audit`, atomic step reservation, append-only audit log, sub-tasks, every wrong approval of the evals replayed through the tool, a dry run over HTTP (ADR-020, 1478 tests) |
 | 2026-12-26 | SQLite file for plans, step statuses and the audit log, one server per file, interrupted steps released at the start, checked by killing a real server (ADR-021, 1553 tests) |
+| 2026-12-26 | Table layout and every page of the SQLite file checked at the start, README rewritten for a first visit (1558 tests) |
 | 2026-12-24 | Copyright and SPDX license header in every non-empty Python file, author named in the README license section |
 | 2026-12-26 | Dependency upgrade: google-genai 3.9.0 to 3.12.0 (same requests and errors as before against a local fake server, no live call), mypy 2.4.1 to 2.5.0, PyYAML 6.0.4 to 6.0.5, types-PyYAML, uv-build 0.14 allowed (1478 tests) |
 
