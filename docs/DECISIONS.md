@@ -204,9 +204,26 @@ See [HOME.md](HOME.md) for the overview.
   - A step can stay `running` after a crash. With SQLite that needs a rule for how a person releases it.
   - Not covered yet: rollback, starting steps by a timer, rate limits, and events for planning and posting.
 
+## ADR-021: One SQLite file for plans, statuses and the audit log, and interrupted steps fail at the next start
+
+- **Decision:** With `DATABASE_PATH` set, plans, step statuses and audit events are kept in one SQLite file behind the interfaces of ADR-012 and ADR-020. Without it they stay in memory. It uses `sqlite3` from the standard library, called in a thread so that the disk does not block the server.
+- **After a crash:** A step that is still `running` when the server starts becomes `failed`, and the audit log gets an entry with the reason `INTERRUPTED`, both in one transaction. No person has to release it, which ADR-020 had expected. It is safe because only one server can hold the file, so nothing can still be working on the step, and because a retry was safe already: a change that did happen answers `ALREADY_DONE`, and an account that exists blocks the plan.
+- **One server per file:** The server locks the file for as long as it runs. A second one does not start. The operating system drops the lock when the process ends, also after a crash.
+- **Durability:** `synchronous=EXTRA`. SQLite's documentation does not promise that a commit with `FULL` survives a power cut in the default journal mode. A write took about 15 ms on the development machine.
+- **What the database enforces:** Triggers refuse to change or delete an audit event and to change a stored plan, also through `INSERT OR REPLACE`. They stop a mistake in code. They do not stop a person who can edit the file, who could remove the trigger first. A changed plan is still caught by its hash, a changed status or event is not.
+- **Unknown files:** A file of another program, of a newer version, or a damaged one stops the start and is not changed. A single plan that cannot be read is refused when somebody asks for it, so it does not block the others.
+- **Alternatives for the crash:** A person releases the step with a command (a leaver keeps access until someone notices); release it after some minutes (a slow call may still be running, so a step could run twice).
+- **Other alternatives:** `aiosqlite` or SQLAlchemy (one more dependency for three tables); always writing a file (every local run would leave names on the disk); WAL mode (made for many readers, and there is one server).
+- **Consequences:**
+  - The file holds names and account names, because plans do. It has to stay private and out of git. SQLite also keeps a `-journal` file next to it that can hold old content, so git ignores that too.
+  - While the server runs no other program can read the file, a backup tool included. Copy it when the server is stopped, together with the journal if there is one.
+  - The fake ticket system forgets approvals, so after a restart on the fakes a plan can be read but its steps are refused.
+  - SQLite advises against files on network drives. A hosted server probably needs Postgres, as one more implementation that passes the same contract tests. Releasing interrupted steps at the start is only right as long as there is one server.
+- **Before real writes:** The server has to refuse to start with `DRY_RUN=false` against Entra and no `DATABASE_PATH`. This comes with the Graph adapter. Before real people's data: a rule for how long plans are kept.
+
 ## Open decisions
 
-- Hosted database for plans, audit and checkpoints (start with SQLite locally).
+- Hosted database for plans, audit and checkpoints. Locally it is SQLite (ADR-021), which does not fit a network drive or more than one server.
 - Jira plan and project type. Verify plan limits before relying on automation features.
 - Entra: confirm that the tenant allows user creation, disabling, direct licence assignment and session revocation through Graph.
 

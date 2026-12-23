@@ -2,7 +2,8 @@
 
 Status: the policy engine (approval, plan hash, role scope, plan type, params and allowlists), two read-only tools and the
 directory layer (interfaces, an in-memory fake of Entra, and a dry-run wrapper that cannot write) are implemented and
-tested. No tool writes yet: there is no write tool, no executor, no real Graph adapter and no agent. This file records what is enforced in code, what is not, and the results of the adversarial tests. See [HOME.md](HOME.md)
+tested. `execute_step` runs approved steps on the fakes (ADR-020). There is no real Graph adapter and no agent, so nothing
+reaches a real tenant. This file records what is enforced in code, what is not, and the results of the adversarial tests. See [HOME.md](HOME.md)
 for the overview.
 
 ## What is protected
@@ -33,7 +34,7 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 | 7 | Idempotency key per step | Server code | Implemented on the fakes: a step is reserved in one atomic change, so it runs once at a time, and a repeat of a finished step changes nothing. The key is in every audit event of a step. An account that already exists blocks the plan instead of being reused |
 | 8 | Least-privilege Graph permissions on a dedicated app registration | Azure configuration | Planned |
 | 9 | Secrets only in Key Vault or environment. Personal fields redacted in traces | Configuration and logging | Planned |
-| 10 | Rate limit on write tools. Every call logged | Server code | Partly: every run and every refusal of `execute_step` is in an append-only audit log without names or ticket text, and nothing runs if it cannot be written. In memory only, so a restart loses it. The rate limit and logs for the other tools are planned |
+| 10 | Rate limit on write tools. Every call logged | Server code | Partly: every run and every refusal of `execute_step` is in an append-only audit log without names or ticket text, and nothing runs if it cannot be written. With `DATABASE_PATH` it survives a restart, and the database refuses to change or delete an entry (ADR-021). Somebody who can edit the file could still do it. The rate limit and logs for the other tools are planned |
 | 11 | Pinned dependencies. Review any MCP server before adding it | Lockfile and process | Partly (lockfile exists) |
 
 ## Adversarial cases to test

@@ -1,7 +1,7 @@
 # Architecture
 
 Status: the core entities, plan hash and Python policy engine are implemented and tested. The LLM layer, the eval
-runner, the ticket, directory and plan store interfaces with in-memory versions, the runbook search, the read, plan and approval tools and
+runner, the ticket, directory and plan store interfaces with in-memory versions, a SQLite file for plans and the audit log, the runbook search, the read, plan, approval and execution tools and
 the FastMCP server exist. The Jira and Graph adapters, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
 
 ## Layers
@@ -44,7 +44,7 @@ The run resumes from a persistent checkpoint, so a restart does not lose a pendi
 | `check_approval(plan_id)` | read | Whether the plan is approved, by whom and when, or every reason why not. Built, on the fake |
 | `execute_step(plan_id, step_id)` | write | Runs one step only if the plan is approved and the hash matches. Idempotent. Honours dry-run. Built, on the fakes (ADR-020) |
 | `rollback_step(plan_id, step_id)` | write | Undo for reversible steps, using `ROLLBACK_KIND`. A rollback only takes access away. Not built |
-| `get_audit(plan_id)` | read | The status of every step and every run or refusal of `execute_step`, in order. Built, in memory |
+| `get_audit(plan_id)` | read | The status of every step and every run or refusal of `execute_step`, in order. Built (ADR-020) |
 
 Tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`) are hints only. Enforcement lives in server code.
 
@@ -411,7 +411,7 @@ the ticket provider, the public methods are concrete and an implementation only 
 - `get` raises `PlanNotFound` for an unknown id, and `PlanCorrupted` when the record does not fit its id or its hash.
 
 Errors never carry the id or plan content. The store checks no policy: the plan tools run the policy engine first.
-`adapters/store/in_memory.py` is the only version, and a restart loses its plans and their statuses. Tests:
+There are two versions: `adapters/store/in_memory.py`, which loses everything at a restart, and SQLite (see Storage). Tests:
 `tests/contract/test_plan_store_contract.py` and `test_step_status_contract.py` (every store) and
 `tests/core/test_plan_store.py` (the checks on load).
 
@@ -439,13 +439,30 @@ Step 4 runs in a task of its own, so a caller that disconnects cannot leave a st
 
 | Piece | Where | Role |
 |---|---|---|
-| `AuditStore` | `core/interfaces/audit.py` | `append` and `events`, no way to change or delete. In memory only so far (`adapters/store/audit.py`) |
+| `AuditStore` | `core/interfaces/audit.py` | `append` and `events`, no way to change or delete. In memory (`adapters/store/audit.py`) or in SQLite (see Storage) |
 | `SubtaskWriter`, `SubtaskReader` | `core/interfaces/subtasks.py` | One sub-task per ticket and topic. `InMemorySubtasks` is the fake, `DryRunSubtasks` holds only a reader |
 | `build_execution` | `infrastructure/container.py` | The only place that hands out writers |
 
 Tests: `tests/tools/test_execute_step.py`, `test_execute_failures.py` and `test_get_audit.py`,
 `tests/infrastructure/test_container_execution.py` (as wired, in both modes), and `tests/evals/test_execute_tools.py`,
 which replays every wrong approval of the eval set and checks that no writer is ever asked for.
+
+## Storage
+
+`build_stores` in `container.py` picks the plan store and the audit log together. Without `DATABASE_PATH` both are in memory.
+With it both share one SQLite file (ADR-021).
+
+| Piece in `adapters/store/` | Role |
+|---|---|
+| `sqlite_db.py` | `Database`: opens and locks the file, checks its version, creates the tables. `run` does work in one transaction, in a thread |
+| `sqlite_plans.py` | `SqlitePlanStore`. The plan is written once as JSON, the status of each step is a row of its own. A reservation is one `UPDATE` that also checks the old status |
+| `sqlite_audit.py` | `SqliteAuditStore`. One row per event, read back in the order they were written |
+| `sqlite.py` | `open_stores`: opens both, and turns steps that a crash left `running` into `failed` with an `INTERRUPTED` entry |
+
+A database error becomes `PlanStoreError` or `AuditError` without details, and a row that cannot be read is never handed on.
+Tests: the contract tests run against both versions. `tests/adapters/test_sqlite_db.py` (lock, unknown files),
+`test_sqlite_stores.py` (damaged rows, triggers) and `test_sqlite_restart.py` (restarts, and a server process that is
+killed in the middle of a step).
 
 ## Related
 
