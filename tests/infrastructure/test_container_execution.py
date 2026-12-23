@@ -20,6 +20,7 @@ from jml_mcp.infrastructure.container import (
     build_directory,
     build_execution,
     build_planning,
+    build_stores,
     build_ticket_provider,
 )
 from jml_mcp.tools.approval import post_plan
@@ -39,12 +40,13 @@ def make(**fields: object) -> Settings:
 async def _approved_demo_plan(settings: Settings) -> tuple[Execution, Directory, str]:
     """HR-101 planned, posted, and approved by a person on the fake ticket system."""
     tickets, directory = build_ticket_provider(settings), build_directory(settings)
-    planning = build_planning(settings, tickets, directory.reader)
+    plans, audit = build_stores(settings)
+    planning = build_planning(settings, tickets, directory.reader, plans)
     draft = (await plan_joiner(planning, "HR-101")).plan
     assert draft is not None and isinstance(tickets, InMemoryTicketProvider)
     await post_plan(build_approvals(tickets, planning), draft.plan_id)
     tickets.set_status("HR-101", "Approved", "acc-vogel")
-    return build_execution(settings, tickets, directory, planning), directory, draft.plan_id
+    return build_execution(settings, tickets, directory, planning, audit), directory, draft.plan_id
 
 
 async def _run_all(execution: Execution, plan_id: str) -> set[StepStatus]:

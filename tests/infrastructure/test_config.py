@@ -5,11 +5,14 @@ from pathlib import Path
 
 import pytest
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 from pydantic import SecretStr
 
+from jml_mcp.adapters.store.audit import InMemoryAuditStore
+from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
 from jml_mcp.core.logic.settings_builder import ConfigError
 from jml_mcp.infrastructure.config import Settings
-from jml_mcp.infrastructure.container import build_app, build_llm_client
+from jml_mcp.infrastructure.container import build_app, build_llm_client, build_stores
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRS = {"CONFIG_DIR": str(ROOT / "config"), "RUNBOOK_DIR": str(ROOT / "docs" / "runbooks")}
@@ -17,6 +20,10 @@ DIRS = {"CONFIG_DIR": str(ROOT / "config"), "RUNBOOK_DIR": str(ROOT / "docs" / "
 
 def make(**env: str) -> Settings:
     return Settings(_env_file=None, **env)  # type: ignore[arg-type]
+
+
+def _files(folder: Path) -> dict[str, bytes]:
+    return {file.name: file.read_bytes() for file in folder.iterdir()}
 
 
 def test_defaults_are_safe_and_empty(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -123,6 +130,48 @@ async def test_the_wired_app_searches_the_runbooks() -> None:
         result = await client.call_tool("search_runbook", {"query": "Karenzzeit", "k": 1})
     assert result.structured_content is not None
     assert result.structured_content["passages"][0]["citation"] == "offboarding#hold-period"
+
+
+async def test_without_a_database_path_nothing_is_kept_and_no_file_is_made(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("DATABASE_PATH", raising=False)
+    monkeypatch.chdir(tmp_path)
+    settings = make(**DIRS)
+    plans, audit = build_stores(settings)
+    assert settings.database_path is None
+    assert isinstance(plans, InMemoryPlanStore) and isinstance(audit, InMemoryAuditStore)
+    async with Client(build_app(settings)) as client:
+        await client.call_tool("plan_joiner", {"issue_key": "HR-101"})
+    assert _files(tmp_path) == {}
+
+
+async def test_with_a_database_path_the_wired_app_keeps_plans_and_events_in_one_file(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "jml.db"
+    settings = make(**(DIRS | {"DATABASE_PATH": str(path)}))
+    async with Client(build_app(settings)) as client:
+        planned = await client.call_tool("plan_joiner", {"issue_key": "HR-101"})
+        assert planned.structured_content is not None
+        plan_id = planned.structured_content["plan"]["plan_id"]
+        with pytest.raises(ToolError, match="NOT_APPROVED"):
+            await client.call_tool("execute_step", {"plan_id": plan_id, "step_id": "s1"})
+        with pytest.raises(ConfigError, match="another server"):
+            build_app(settings)
+    kept = b"".join(_files(tmp_path).values())
+    assert plan_id.encode() in kept and b"NOT_APPROVED" in kept
+
+
+def test_a_database_that_cannot_be_opened_stops_the_start(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="DATABASE_PATH"):
+        build_app(make(**(DIRS | {"DATABASE_PATH": str(tmp_path / "missing" / "jml.db")})))
+
+
+def test_git_never_sees_a_database_or_its_journal() -> None:
+    """The journal can hold names from before a change, so it is as private as the file."""
+    ignored = (ROOT / ".gitignore").read_text("utf-8").splitlines()
+    assert {"*.db", "*.db-*", "*.sqlite", "*.sqlite-*"} <= set(ignored)
 
 
 def test_a_wrong_runbook_folder_stops_the_start(tmp_path: Path) -> None:

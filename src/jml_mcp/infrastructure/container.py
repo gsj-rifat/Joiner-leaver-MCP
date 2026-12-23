@@ -21,8 +21,11 @@ from jml_mcp.adapters.jira.subtasks import DryRunSubtasks, InMemorySubtasks
 from jml_mcp.adapters.llm.gemini import GeminiClient
 from jml_mcp.adapters.store.audit import InMemoryAuditStore
 from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
+from jml_mcp.adapters.store.sqlite import open_stores
+from jml_mcp.core.interfaces.audit import AuditStore
 from jml_mcp.core.interfaces.directory import Directory, DirectoryReader
 from jml_mcp.core.interfaces.llm import LLMClient
+from jml_mcp.core.interfaces.plans import PlanStore
 from jml_mcp.core.interfaces.retriever import Retriever
 from jml_mcp.core.interfaces.tickets import TicketProvider, TicketSystem
 from jml_mcp.core.logic.directory_seed import build_accounts
@@ -68,8 +71,16 @@ def build_directory(settings: Settings) -> Directory:
     return Directory(reader=tenant, writer_for_plan=lambda: tenant)
 
 
+def build_stores(settings: Settings) -> tuple[PlanStore, AuditStore]:
+    """In memory unless DATABASE_PATH names a file. Then both share it, and no second server can."""
+    if settings.database_path is None:
+        return InMemoryPlanStore(), InMemoryAuditStore()
+    stores = open_stores(settings.database_path)
+    return stores.plans, stores.audit
+
+
 def build_planning(
-    settings: Settings, tickets: TicketProvider, directory: DirectoryReader
+    settings: Settings, tickets: TicketProvider, directory: DirectoryReader, plans: PlanStore
 ) -> Planning:
     """The plan tools get a reader and never a writer. An unsafe configuration fails here."""
     matrix = load_role_matrix(settings.config_dir / "roles.yaml")
@@ -78,7 +89,7 @@ def build_planning(
     return Planning(
         tickets=tickets,
         directory=directory,
-        plans=InMemoryPlanStore(),
+        plans=plans,
         engine=PythonPolicyEngine(policy_settings),
         matrix=matrix,
         policy=policy,
@@ -98,7 +109,11 @@ def build_approvals(tickets: TicketSystem, planning: Planning) -> Approvals:
 
 
 def build_execution(
-    settings: Settings, tickets: TicketSystem, directory: Directory, planning: Planning
+    settings: Settings,
+    tickets: TicketSystem,
+    directory: Directory,
+    planning: Planning,
+    audit: AuditStore,
 ) -> Execution:
     """The only part that gets writers. With DRY_RUN neither of the two can write."""
     subtasks = InMemorySubtasks(tickets)
@@ -107,7 +122,7 @@ def build_execution(
         plans=planning.plans,
         engine=planning.engine,
         settings=planning.settings,
-        audit=InMemoryAuditStore(),
+        audit=audit,
         writer_for_plan=directory.writer_for_plan,
         subtasks=DryRunSubtasks(subtasks) if settings.dry_run else subtasks,
     )
@@ -120,12 +135,13 @@ def build_retriever(folder: Path) -> Retriever:
 
 def build_app(settings: Settings) -> FastMCP:
     tickets, directory = build_ticket_provider(settings), build_directory(settings)
-    planning = build_planning(settings, tickets, directory.reader)
+    plans, audit = build_stores(settings)
+    planning = build_planning(settings, tickets, directory.reader, plans)
     return build_server(
         tickets,
         directory.reader,
         planning,
         build_approvals(tickets, planning),
         build_retriever(settings.runbook_dir),
-        build_execution(settings, tickets, directory, planning),
+        build_execution(settings, tickets, directory, planning, audit),
     )
