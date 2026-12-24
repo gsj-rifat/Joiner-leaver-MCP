@@ -84,6 +84,10 @@ def test_dates_change_the_hash(make_plan: PlanFactory, field: str) -> None:
     assert plan_hash(moved) != plan_hash(make_plan())
 
 
+def test_another_request_form_is_another_plan(make_plan: PlanFactory) -> None:
+    assert plan_hash(make_plan(form_hash="form-2")) != plan_hash(make_plan())
+
+
 def test_a_plan_has_no_role_unless_one_is_given(make_plan: PlanFactory) -> None:
     assert make_plan().role is None
     assert make_plan(role="sales").role == "sales"
@@ -101,6 +105,7 @@ def test_golden_vector_pins_the_algorithm() -> None:
     plan id and creation time left out. The role is part of it (ADR-006, amended when the role
     check was added). Steps carry no reversibility or risk: server code derives those from the
     kind (ADR-006, second amendment). Dates are ISO text, `null` when there is none (ADR-015).
+    The hash of the request form is part of it (ADR-022).
     Do not change the expected value without an ADR.
     """
     plan = Plan.model_validate(
@@ -110,6 +115,7 @@ def test_golden_vector_pins_the_algorithm() -> None:
             "type": "joiner",
             "role": "accounting",
             "start_date": "2027-02-01",
+            "form_hash": "f0",
             "created_at": CREATED_AT,
             "steps": [
                 {
@@ -129,7 +135,8 @@ def test_golden_vector_pins_the_algorithm() -> None:
         }
     )
     canonical = (
-        '{"end_date":null,"issue_key":"JML-42","role":"accounting","start_date":"2027-02-01",'
+        '{"end_date":null,"form_hash":"f0","issue_key":"JML-42","role":"accounting",'
+        '"start_date":"2027-02-01",'
         '"steps":['
         '{"depends_on":[],"id":"s1","kind":"create_user","params":{},'
         '"target":"anna.beispiel@test.example.com"},'
@@ -137,7 +144,7 @@ def test_golden_vector_pins_the_algorithm() -> None:
         '"params":{"group":"Accounting","note":"Büro"},'
         '"target":"anna.beispiel@test.example.com"}],"type":"joiner"}'
     )
-    expected = "cb84e2c13a3d13393413382ef0120be2e22c93d0101dd4c3caf07e1f1effaae6"
+    expected = "3683ba6688c07e918fe3ba000f383432e755e22ebf2331cb45993316af4705f7"
     assert hashlib.sha256(canonical.encode("utf-8")).hexdigest() == expected
     assert plan_hash(plan) == expected
 

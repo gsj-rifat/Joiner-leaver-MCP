@@ -21,6 +21,7 @@ from jml_mcp.core.interfaces.directory import DirectoryReader
 from jml_mcp.core.interfaces.plans import PlanStore
 from jml_mcp.core.interfaces.policy import PolicyEngine
 from jml_mcp.core.interfaces.tickets import TicketProvider
+from jml_mcp.core.logic.form_hash import form_hash
 from jml_mcp.core.logic.joiner_rules import resolve_joiner
 from jml_mcp.core.logic.leaver_rules import leaver_removals, resolve_leaver
 from jml_mcp.core.logic.person_name import account_upn
@@ -70,6 +71,7 @@ async def _store(
         role=person.role,
         start_date=start,
         end_date=end,
+        form_hash=form_hash(ticket.fields),
         steps=steps,
         created_at=planning.now(),
     )
