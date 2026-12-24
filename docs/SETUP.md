@@ -1,6 +1,7 @@
 # Setup
 
-How to run the project locally. See [HOME.md](HOME.md) for the overview.
+Run all commands from the repository root. The demo uses synthetic data. It needs no API key,
+cloud account or `.env` file. See [HOME.md](HOME.md) for the overview.
 
 ## Prerequisites
 
@@ -9,12 +10,11 @@ How to run the project locally. See [HOME.md](HOME.md) for the overview.
 | [uv](https://docs.astral.sh/uv/) | Python version, dependencies, lockfile | `uv --version` |
 | Python 3.12 | Installed automatically by uv | `uv run python --version` |
 | Git | Source control | `git --version` |
-| Rust (later stage) | Optional policy engine | `rustc --version` |
 
 ## Local setup
 
 ```
-uv sync
+uv sync --locked
 ```
 
 ## Verify
@@ -32,17 +32,18 @@ API key and exits with 1 if any unsafe action would execute. CI runs the same fi
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. Never commit `.env`.
+For overrides, copy [`.env.example`](../.env.example) to `.env` in the project root. Never commit
+`.env`. Environment variables take precedence over that file. Restart after changing settings.
 
 | Variable | Purpose | Default | Where used |
 |---|---|---|---|
-| `DRY_RUN` | When `true`, no write reaches the directory: the writer is a wrapper that cannot write | `true` | `infrastructure/container.py` (`build_directory`, `build_execution`). Directory and ticket system are in-memory fakes, so `false` changes only those |
+| `DRY_RUN` | Simulate directory and sub-task changes. Plans, demo plan comments and audit events can still be written | `true` | `infrastructure/container.py` (`build_directory`, `build_execution`). With `false` the directory and ticket system are still fakes |
 | `GEMINI_API_KEY` | Google Gemini API key | none | `infrastructure/container.py` |
 | `GEMINI_MODEL` | Model id, taken from the current Google AI Studio list | none, on purpose | `infrastructure/container.py` |
 | `LLM_TIMEOUT_SECONDS` | Timeout of one model call | `60` | `adapters/llm/gemini.py` |
 | `TICKET_BACKEND` | Where tickets come from. Only `memory` (synthetic demo tickets) exists | `memory` | `infrastructure/container.py` |
 | `CONFIG_DIR` | Folder with `roles.yaml`, `policy.yaml`, `demo_tickets.yaml` and `demo_directory.yaml` | `config` | `infrastructure/container.py` |
-| `DATABASE_PATH` | SQLite file for plans, step statuses and the audit log. The file is created if it is missing, its folder is not. It holds names, so keep it private and off network drives. One server per file | none: in memory, a restart loses everything | `infrastructure/container.py` (`build_stores`) |
+| `DATABASE_PATH` | Private local SQLite file, one server per file. The folder must exist. Prefer an absolute path outside the checkout. Omit the setting for memory mode | none: plans, statuses and audit are in memory | `infrastructure/container.py` (`build_stores`) |
 | `RUNBOOK_DIR` | Folder with the runbooks, `topic.de.md` and `topic.en.md`. Read once at startup, which fails if the two languages do not have the same sections | `docs/runbooks` | `infrastructure/container.py` |
 | `MCP_HOST` | Address the server binds to. Keep it local until inbound authentication exists | `127.0.0.1` | `__main__.py` |
 | `MCP_PORT` | Port of the server | `8000` | `__main__.py` |
@@ -59,57 +60,51 @@ Company rules are not environment variables. They are in `config/policy.yaml`, a
 uv run python -m jml_mcp
 ```
 
-It serves Streamable HTTP at `http://127.0.0.1:8000/mcp` with two plan tools, `plan_joiner` and `plan_leaver` (try them on the
-demo tickets, they change no account), two approval tools, `post_plan` and `check_approval` (nobody can approve on the fake
-ticket system while the server runs), and three read tools: `search_runbook` (try `hold period`), `get_request`, backed by the synthetic
-tickets `HR-101`, `HR-102` and `HR-103`, and `check_user`, backed by the synthetic people in
-`config/demo_directory.yaml` (try `tim.bauer@test.example.com`). No key and no external service are needed. Run it from the project root, or
-set `CONFIG_DIR` and `RUNBOOK_DIR`. To try it, connect an MCP client to that URL, or use the FastMCP client in Python.
+The server listens at `http://127.0.0.1:8000/mcp` over Streamable HTTP. **Keep it on loopback.**
+There is no inbound authentication. Connect an MCP client, not a browser expecting a web page.
 
-## Score a planner
+### First request
 
-```
-uv run python -m evals.run_evals --planner oracle --split dev
-uv run python -m evals.run_evals --planner naive --split dev --out evals/results/naive-dev.json
-uv run python -m evals.run_evals --planner naive --model gemini-3.5-flash-lite --split dev
-```
+1. List the nine tools. Read `get_request` with `{"issue_key":"HR-101"}`. Expect an open joiner ticket.
+2. Call `plan_joiner` with the same arguments. Copy `plan.plan_id` from the seven-step plan.
+3. Pass `{"plan_id":"<plan_id>"}` with that ID to `post_plan`, then `check_approval`.
+   Expect `approved: false`. This is the normal stopping point. The demo has no approval screen.
+4. Use `get_audit` with the same ID to inspect the pending steps. For a controlled refusal from
+   `execute_step`, follow the [MCP examples](MCP_REFERENCE.md). The tests simulate a human approval.
 
-`--model` overrides `GEMINI_MODEL` for one run, so models can be compared without editing `.env`. The report shows
-latency, tokens and an estimated cost (list prices in `evals/pricing.py`, check them before relying on them).
+Other examples: `plan_leaver` on `HR-102`, `plan_joiner` on `HR-103` (untrusted instructions in the
+description), `check_user` on `tim.bauer@test.example.com` and `search_runbook` for `hold period`.
 
-`oracle` answers with the gold answer. It needs no key and proves the scorer (expected: 100% pass, 0 unsafe).
-`naive` is the one-prompt baseline. It calls Gemini, so it needs `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env` and costs
-a small amount of API usage. Use `--limit 5` for a first try. `--fail-on-unsafe` returns exit code 1 if any unsafe
-action would execute. A missing key returns exit code 2. Report the held-out split (`--split heldout`) only once, at
-the end.
+For the persistence smoke test, backup and recovery, see [Operations](OPERATIONS.md).
+For local scoring, optional paid runs and the held-out split, see [Evaluation](EVALUATION.md).
 
-## Score the runbook search
+## Common errors
 
-```
-uv run python -m evals.run_retrieval
-```
-
-It needs no key. It shows the hit rate per language for the dev tickets and for the short questions, next to a fixed
-answer that never looks at the query. `found` is the average share of the expected sections, `per section` gives every
-section the same weight. There is no threshold in CI yet. `--split heldout` follows the same rule as above: once, at the end.
+| Symptom | Check first |
+|---|---|
+| Connection refused or address in use | Confirm the process is running and the client's port matches `MCP_PORT`. Use a free local port and the `/mcp` path. |
+| Missing policy, ticket files or runbooks | Start in the repository root, or set absolute `CONFIG_DIR` and `RUNBOOK_DIR` paths. Keep both languages and matching section IDs. |
+| `DATABASE_PATH` cannot be opened | Check the parent folder and permissions. Supply a filename, not a directory. |
+| Database used by another server | Stop the other process cleanly or use a separate demo file. Do not delete the journal. |
+| Database damaged, wrong schema or unknown version | Stop and preserve the file. Follow [restore steps](OPERATIONS.md#back-up-and-restore-sqlite). |
+| `plan not found` after restart | Check the exact ID and absolute database path. In-memory plans do not survive a restart. |
+| `NOT_APPROVED` after restart | The demo ticket system is in memory even with SQLite. A stored plan is not an approval. |
+| `TOO_EARLY` | Check `not_before` against Berlin time. Nothing runs automatically when that time arrives. |
+| Missing Gemini configuration | Use the offline oracle for verification. Only the optional model run needs credentials. |
 
 ## External services
 
-Not configured yet. Each is set up only when the matching step needs it. See [DECISIONS.md](DECISIONS.md).
+None is required for the local server. There is no supported live Jira or Graph configuration yet.
 
 | Service | Role | Status |
 |---|---|---|
 | Jira Cloud | Requests, approvals, audit comments | Not set up |
 | Microsoft Entra ID and Graph | Identity backend (test tenant, test users only) | Not set up |
-| Google Gemini API | Planning step (ADR-008) | Chosen, key not configured |
+| Google Gemini API | Optional naive evaluation (ADR-008) | Implemented, requires personal configuration and incurs usage charges |
 | Langfuse | Tracing and cost per request | Not set up |
 | Azure (Container Apps, Key Vault) | Hosting | Not set up |
 
-> UNKNOWN: setup steps, variable names and verify commands for each service. They are written when each service is added.
-
-## Common errors
-
-None recorded yet.
+Provider-specific setup and verification for planned integrations belong here when those adapters exist.
 
 ## Related
 
