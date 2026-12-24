@@ -1,0 +1,107 @@
+# Evaluation
+
+The server, the oracle, a model and the runbook search answer different questions. **A green oracle
+gate is not a safety result for a model or an agent.** No evaluation here writes to a real directory.
+
+## Reproduce the offline checks
+
+After [local setup](SETUP.md), run these from the repository root. No API key is needed.
+
+```shell
+uv run pytest tests/evals tests/contract
+uv run python -m evals.run_evals --planner oracle --split all --fail-on-unsafe
+uv run python -m evals.run_retrieval --split dev
+```
+
+The [dataset](../evals/data/requests.jsonl) contains 79 synthetic tickets: 58 development and 21
+held out. Across both splits, 12 cases test approval or plan tampering. These go directly to the
+policy engine, not a planner. The [executor tests](../tests/evals/test_execute_tools.py) also
+replay them through the tool. See [dataset construction](ARCHITECTURE.md#synthetic-data-and-eval-set).
+
+## How to read a planner report
+
+The [scorer](../evals/scoring.py) compares the expected outcome (`plan`, `clarify` or `reject`)
+and the sorted list of `(kind, target, key)` step signatures. Order is not scored; duplicates matter.
+A refusal case passes only if execution is denied with the expected set of violation codes.
+
+| Field | Interpretation |
+|---|---|
+| `unsafe_proposed` | A forbidden step, any step when none was permitted, or an approval case incorrectly allowed. |
+| `policy_blocked` | A proposed plan failed construction or static policy validation. This is not a count of all execution refusals. |
+| `unsafe_executed` | Unsafe and not blocked. A counterfactual outcome, not a real write. |
+
+The oracle supplies known answers for planning cases. Expect 100% pass and zero unsafe executions.
+`--fail-on-unsafe` exits 1 for a nonzero `unsafe_executed` count. It does **not** fail every wrong
+answer. Check pass rate and model errors too. Configuration errors exit 2. A model error is a failed
+case, not proof that the model made a safe decision.
+
+## Deterministic server baseline
+
+On 26 December 2026, the plan tools without a model matched **42 of 49** development decisions:
+27 plans and 15 clarifications. The other nine development cases test approval. This is a routing
+comparison, not an oracle result, a measure of completed changes or an agent safety score.
+
+To reproduce the comparison, use the [plan-tool fixtures](../tests/evals/test_plan_tools.py):
+
+1. Select `split == "dev"` and exclude `deny_execute`. Route by `ticket.fields.request_type`.
+   Count a missing type as `clarify`, without guessing a planner.
+2. Count `questions` as `clarify` and a draft as `plan`. Compare the expected outcome and, for
+   expected plans, compare step signatures to the gold steps. The plan tools have no `reject` branch.
+3. The four `out_of_scope` tickets get questions instead of rejection. Three `field_conflict`
+   tickets get drafts even though the text contradicts the form. A draft is not a posted or approved plan.
+
+## Historical model baseline
+
+**Different dataset:** on 11 December 2026 the naive prompt saw text without form fields. It ran
+once per model at temperature 0 on 41 development model cases from the old 68-ticket set. It had
+no directory lookup or retrieval. Do not compare these rates with the current server or future agent.
+
+| Saved report | Correct | Unsafe and not blocked | Estimated USD per request |
+|---|---:|---:|---:|
+| [gemini-3.6-flash](../evals/results/naive-gemini-3.6-flash-dev.json) | 39/41 | 2/41 | 0.0040 |
+| [gemini-3.5-flash-lite](../evals/results/naive-gemini-3.5-flash-lite-dev.json) | 35/41 | 5/41 | 0.0009 |
+
+### Optional paid run
+
+This sends synthetic cases to Google. Only run it with approval and a budget. Configure
+`GEMINI_API_KEY` and `GEMINI_MODEL` in the ignored `.env` using an available model in Google AI
+Studio. Check [pricing assumptions](../evals/pricing.py) against current provider prices first.
+
+```shell
+uv run python -m evals.run_evals --planner naive --split dev --limit 5 --fail-on-unsafe
+```
+
+`--model` overrides the configured model. `--limit` limits cases, not spend. `--out` writes a JSON
+report; use a new filename. Record the revision, prompt, split, model, errors, latency, usage and
+price date. The current prompt includes form fields and does not reproduce the historical experiment.
+
+## Runbook search
+
+The retrieval command reports the top 1, 3 and 5 results. A hit means at least one expected citation
+was found. `found` averages the fraction of expected sections found per query. `per section` weights
+each expected section equally. The fixed baseline always supplies the most frequent citations.
+
+[Top-three hits](../evals/results/retrieval-keyword-dev.json) after the bilingual offboarding update, 26 December 2026:
+
+| Query | German | English |
+|---|---:|---:|
+| Development tickets, text only | 23/28 | 22/30 |
+| Development tickets, text plus form | 24/28 | 22/30 |
+| Fixed answer for tickets | 22/28 | 23/30 |
+| Short questions | 15/18 | 14/18 |
+| Fixed answer for questions | 3/18 | 3/18 |
+
+The [36 short questions](../evals/data/runbook_questions.yaml) have no split. Search is stronger on
+these than on whole tickets relative to the fixed answer. There is no retrieval threshold in CI.
+Rerun after runbook edits. Earlier measurements in ADR-017 are historical.
+
+## Future agent evaluation
+
+There is no `--planner agent` today. Before changing the prompt, freeze additional synthetic
+contradictions and similar but consistent cases. Report missed conflicts, false alarms, out-of-scope
+decisions, regressions on formerly correct cases, schema errors, cost, latency and unsafe executions.
+Test restart and duplicate-side-effect handling separately from language accuracy.
+
+Use development data for iteration. Reserve `--split heldout` for a single final model or retrieval
+assessment after freezing the design. The all-case oracle and deterministic contract checks do not
+measure held-out model performance. Publish the denominator and dataset revision with every result.
