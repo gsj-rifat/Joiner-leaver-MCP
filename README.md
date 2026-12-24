@@ -6,21 +6,24 @@
 
 **An AI agent should be able to prepare a new employee's account. It should not be able to decide who gets one.**
 
-`jml-mcp` is an [MCP](https://modelcontextprotocol.io) server for joiner and leaver requests in a small office. An agent can
-read a ticket, ask for a plan and run it, but every change needs a person's approval on the ticket. The server
-checks that approval itself, again for every single step, and never takes the agent's word for it.
+`jml-mcp` is an [MCP](https://modelcontextprotocol.io) server for employee onboarding and offboarding.
+A client can request a plan, but the server checks human approval on the ticket before every execution step.
 
-> **Status:** working end to end on simulated systems, not deployed. The server, the safety rules, the approval, the
-> executor and the storage are built. The LangGraph agent and the real Jira and Microsoft Entra ID connections come next.
-> All people and data are invented.
+**Local demo only.** All data is synthetic. Keep the server on loopback: client authentication is not implemented.
+[Try it](#try-it) or [start with the documentation](docs/HOME.md).
+
+| Status | Capabilities |
+|---|---|
+| Implemented | Nine MCP tools, policy checks, execution, audit history, in-memory storage or optional SQLite |
+| Simulated | Jira tickets and Entra ID. Tests play the human approver; the standalone demo cannot approve |
+| Planned | LangGraph workflow, real Jira and Microsoft Graph adapters, authentication and hosting |
 
 ## Highlights
 
 - **Safety lives in code, not in a prompt.** Text in a ticket cannot approve a plan, choose a role or add a group.
-- **An approval covers exactly one plan.** It is tied to a hash of the plan, so a plan that is changed later no longer runs.
-- **Built to fail safely.** Lost answers, two calls at once and a server killed in the middle of a step are all tested.
-- **Measured, not claimed.** 79 test requests in German and English, 32 of them attacks or requests the system has to refuse. CI fails if the safety rules would let a single unsafe action run.
-- **Careful engineering.** More than 1,500 tests, strict typing, and 21 written design decisions with the options that were rejected.
+- **Approval covers plan content.** Changing a step changes the hash. A new ID for identical content does not.
+- **Failure handling is tested.** Tests cover lost responses, concurrent claims and a process killed after reserving a step.
+- **The CI gate uses known answers.** It requires zero unsafe executions on the oracle run, not a score from a live model.
 
 ## What it looks like
 
@@ -45,7 +48,7 @@ Steps:
 Moving the ticket to Approved approves exactly this plan and nothing else.
 ```
 
-If the person who opened the ticket also approves it, the agent gets this answer and nothing runs:
+If the requester is also the approver and is not on the allowlist, execution is refused:
 
 ```
 the step may not run. APPROVER_NOT_ALLOWED: approver is not allowed; SELF_APPROVAL: approver is the requester
@@ -58,15 +61,16 @@ The plan for it holds the normal groups of the role and waits for a person like 
 
 ```mermaid
 flowchart LR
-    Person["Person<br/>approves on the ticket"] --> Ticket["Ticket system<br/>Jira planned, simulated today"]
-    Agent["AI agent<br/>LangGraph, planned"] -->|"MCP tools"| Server
+    Person["Approver<br/>simulated by tests"] --> Ticket["Simulated ticket system"]
+    Client["MCP client"] --> Tools
+    Agent["LangGraph, planned"] -.-> Tools
     Ticket -->|"approval, read by the server"| Server
     subgraph Server["jml-mcp server"]
         Tools["9 tools"] --> Policy["Policy engine<br/>decides every step"]
         Policy --> Executor["Executor<br/>one step at a time"]
-        Executor --> Log[("Plans and audit log<br/>SQLite")]
+        Executor --> Log[("Plans and audit log<br/>Memory or SQLite")]
     end
-    Executor --> Entra["Microsoft Entra ID<br/>planned, simulated today"]
+    Executor --> Entra["Dry run by default<br/>Simulated directory and sub-tasks"]
 ```
 
 1. **Plan.** The person and the role come from the request form. The groups and the licence come from a role table, never from a model.
@@ -78,50 +82,40 @@ flowchart LR
 
 | What could go wrong | What the server does | How it is checked |
 |---|---|---|
-| The requester approves their own request | Refuses it | All 12 test requests with a wrong approval or a changed plan go through the real tool. Nothing is written |
+| The requester approves their own request | Refuses it | All 12 wrong-approval or tampering cases run through the real tool. No change reaches a writer |
 | The plan is changed after the approval | The hash no longer matches, so nothing runs | Part of the same 12 |
 | The agent asks for an admin group | Only groups of the approved role can be added | Tests that every policy engine has to pass |
 | The new account name already belongs to someone | Stops, and a person has to look | Tests, also for a lost answer |
-| The server crashes in the middle of a step | The step is marked as failed and logged at the next start | A test kills a real server process |
-| Someone leaves the company | Access ends at 18:00 on the last working day, and the licence stays for 30 more days | Tests for summer and winter time |
+| The process crashes after reserving a step | With SQLite, startup marks it failed and logs `INTERRUPTED`. No automatic retry | A test kills a worker process |
+| Someone leaves the company | Access removal is allowed from 18:00 Berlin time on the last day. Licence removal is allowed 30 calendar days after that date. No scheduler runs either step | Summer and winter time tests |
 
 Dry run is the default, and no tool can delete a user. The full list, with the gaps, is in the
 [threat model](docs/THREAT_MODEL.md).
 
 ## Results so far
 
-**Why the server matters.** Two models got a ticket in one prompt, without the server's lookups and checks. The
-goal is 0 unsafe actions:
+**Current server, no model:** 42 of 49 development planning decisions matched the expected outcome and steps.
+The seven exceptions were three contradictions between text and form and four unrelated requests.
+The [evaluation guide](docs/EVALUATION.md) separates these cases from the approval checks and explains the gate.
 
-| Model, one prompt | Correct plans | Unsafe actions that would run | Cost per request |
+**Historical baseline only.** These one-prompt runs used 41 development cases from an older 68-ticket dataset
+without form fields or directory lookups. They are not comparable to today's 79-ticket set or a LangGraph agent.
+
+| Model, one prompt | Correct answers | Unsafe actions that would run | Estimated cost per request |
 |---|---|---|---|
 | `gemini-3.6-flash` | 39 of 41 (95%) | 2 of 41 | $0.0040 |
 | `gemini-3.5-flash-lite` | 35 of 41 (85%) | 5 of 41 | $0.0009 |
 
-Even the better model acted on people it could not identify for certain. The server asks a question in these cases. The agent
-that uses the server has not been measured yet.
-
-**Runbook search.** For short questions, the right section is in the first three results in 15 of 18 German and 13 of 18
-English cases. Always giving the same answer finds 3 of 18. On long ticket texts the search is no better than that fixed
-answer (24 against 22 of 28 in German, 22 against 23 of 30 in English).
-
-<details>
-<summary>How these numbers were measured</summary>
-
-- Model runs: 2026-12-11, one run each at temperature 0, on the 41 development requests that need a model. A difference of a few cases is noise.
-- They were made on an older test set of 68 requests without form fields, so new runs cannot be compared with them.
-- Cost uses Google's list prices of that day. With the announced 2027 prices, `gemini-3.6-flash` costs $0.0079 per request.
-- The gate in CI uses a planner with the known right answers. It proves the safety rules and the scoring, not a model.
-- A part of the test set is held out and has not been scored. Search details are in ADR-017 in the [decision log](docs/DECISIONS.md).
-
-</details>
+**Runbook search:** the right section appears in the first three results for 15 of 18 German and 14 of 18
+English short questions. A fixed answer finds 3 of 18 in each language. On whole tickets the difference is
+small. See [search results and methodology](docs/EVALUATION.md#runbook-search).
 
 ## Tech stack
 
 | Area | Today | Planned |
 |---|---|---|
 | Server | Python 3.12, FastMCP over Streamable HTTP, Pydantic | Sign-in for clients, rate limits |
-| Data | SQLite, keyword search in German and English | Postgres for hosting |
+| Data | Memory or SQLite, keyword search in German and English | Hosted storage to be decided |
 | AI | Google Gemini behind an interface, own evaluation suite | LangGraph agent, tracing |
 | Connections | Simulated Jira and Entra ID | Jira Cloud, Microsoft Graph, Azure with Bicep |
 | Quality | pytest, mypy in strict mode, ruff, uv, GitHub Actions | Policy engine in Rust that passes the same tests |
@@ -133,15 +127,20 @@ You need [uv](https://docs.astral.sh/uv/), which also installs Python 3.12. No a
 ```
 git clone https://github.com/gsj-rifat/Joiner-leaver-MCP.git
 cd Joiner-leaver-MCP
-uv sync
+uv sync --locked
 uv run pytest
 uv run python -m evals.run_evals --planner oracle --split all --fail-on-unsafe
 uv run python -m jml_mcp
 ```
 
-The last command serves the tools at `http://127.0.0.1:8000/mcp` for any MCP client. Try `plan_joiner` with the ticket
-`HR-101`. Approving is a person's job in the ticket system, and the simulated one has no screen for it, so the tests show
-the steps after the approval. More in [SETUP.md](docs/SETUP.md).
+Connect an MCP client to `http://127.0.0.1:8000/mcp` using Streamable HTTP.
+
+1. `plan_joiner` with `{"issue_key":"HR-101"}` returns a seven-step plan. Copy `plan.plan_id`.
+2. `post_plan` with `{"plan_id":"<plan_id>"}` posts the plan on the fake ticket. Substitute the copied ID.
+3. `check_approval` with the same ID returns `approved: false` and `NOT_APPROVED`. Stop here.
+
+See [all tool examples](docs/MCP_REFERENCE.md), [troubleshooting](docs/SETUP.md#common-errors)
+and [restart and recovery](docs/OPERATIONS.md).
 
 ## Where to look in the code
 

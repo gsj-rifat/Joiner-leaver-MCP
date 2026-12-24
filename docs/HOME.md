@@ -1,53 +1,46 @@
 # jml-mcp: Home
 
-Single starting point for the project. Read this page first, then follow the links.
+## At a glance
 
-## What it is
+`jml-mcp` is a local MCP server for employee onboarding (joiners) and offboarding (leavers).
+It builds plans from ticket fields and directory lookups. A client can request a step, but only
+the server decides whether the ticket authorises it. The demo uses synthetic people and systems.
 
-`jml-mcp` automates employee onboarding (joiner) and offboarding (leaver) for a small office.
+From the repository root, run `uv sync --locked` and then `uv run python -m jml_mcp`.
+The stack is Python 3.12, FastMCP, Pydantic and optional SQLite. No account or model key needed.
+Use `http://127.0.0.1:8000/mcp` locally only. There is no client authentication.
 
-- A **Jira ticket** is the request, the approval screen and the audit trail.
-- An **agent** (LangGraph) reads the ticket, builds a plan, and pauses for a human approval.
-- An **MCP server** (FastMCP, Streamable HTTP) exposes a small set of tools. It is the only component that writes to
-  Microsoft Entra ID, through Microsoft Graph, and it enforces the safety rules in code.
-- An **eval suite** measures plan quality and safety. The unsafe-action rate must be 0.
+## Where to start
 
-All data is synthetic. The company and people are invented.
+| Goal | Read |
+|---|---|
+| Understand the product and see a plan | [README](../README.md) |
+| Run the demo or fix a startup error | [Setup](SETUP.md) |
+| Connect a client and try the nine tools | [MCP reference](MCP_REFERENCE.md) |
+| Understand approval, timing and dependencies | [Architecture](ARCHITECTURE.md) |
+| Review safeguards and limitations | [Threat model](THREAT_MODEL.md) and [security reporting](../SECURITY.md) |
+| Investigate a step or restore SQLite | [Operations](OPERATIONS.md) |
+| Reproduce scores and understand the CI gate | [Evaluation](EVALUATION.md) |
+| Understand a trade-off or find outstanding work | [Decision log](DECISIONS.md) and [activity log](ACTIVITY_LOG.md#tech-debt) |
 
-## Scope
+## Status and roadmap
 
-In scope:
-- Joiner: ticket, plan, approval, execution (create a disabled account, set usage location, add groups, assign licence,
-  create a hardware sub-task), verification, closing comment.
-- Leaver: disable account, revoke sessions, remove groups, remove licences after a hold period, create follow-up sub-tasks.
-- Rollback for reversible steps. Server code decides which steps are reversible from the step kind, and a rollback
-  only takes access away.
-- Runbook search with citations (file and section), by keyword first (ADR-017).
-- Approval bound to a hash of the plan. Audit log (Jira comments plus a database table).
-- Eval suite, adversarial tests, CI gate, tracing, deployment on Azure.
+- **Working locally:** ticket and account reads, bilingual runbook search, planning, posting,
+  approval checks, one-step execution and audit history. Memory is the default. `DATABASE_PATH`
+  persists plans, step states and events, not the fake ticket history or directory.
+- **Simulated:** Jira and Entra ID. The running demo can post a plan but cannot grant approval.
+  Tests play the human approver. A joiner account starts disabled. Leaver cutoffs restrict
+  eligibility; no background job runs steps.
+- **Next:** a [proposed LangGraph workflow](ARCHITECTURE.md#proposed-agent-workflow) with a
+  limited text check, approval pauses and separate checkpoints. No agent is implemented or measured.
+- **Later:** authenticated clients, rate limits, real Jira and Microsoft Graph adapters, verification,
+  result comments, rollback, tracing and hosting. See [deployment prerequisites](OPERATIONS.md#before-any-hosted-deployment).
 
-Out of scope: password resets, general ticket triage, a large knowledge base, a UI beyond Jira, multi-tenant use.
-
-Stretch goals: mover (role change), Jira webhook instead of polling, managed identity instead of a client secret,
-local model mode, Azure AI Search, and a Rust implementation of the policy engine.
-
-## How it works in one picture
-
-```
-Jira ticket (request, approval, audit)
-        |
-LangGraph agent (plan, pause for approval, resume, verify)
-        |   MCP over Streamable HTTP
-jml-mcp server (FastMCP): read, plan and write tools, policy checks in code
-        |
-Microsoft Graph (test tenant, least-privilege app registration)
-```
-
-Request lifecycle: `Requested -> Planned -> Pending approval -> Approved -> Executing -> Done | Failed | Rolled back`.
+Password resets, general ticket triage, a separate approval UI and multi-tenant use are out of scope.
 
 ## Safety in short
 
-- Dry-run is the default.
+- Dry run is the default. It still stores plans and audit events and can post simulated ticket comments.
 - A write step runs only if the ticket is Approved, the approver is allowed and is not the requester, and the stored plan
   hash equals the approved hash.
 - Groups come from an allowlist. Admin roles are never assignable. Users are never hard-deleted.
@@ -55,17 +48,38 @@ Request lifecycle: `Requested -> Planned -> Pending approval -> Approved -> Exec
 
 Full list and status: [THREAT_MODEL.md](THREAT_MODEL.md).
 
-## Status
+## Code map
 
-See [ACTIVITY_LOG.md](ACTIVITY_LOG.md) for what is done and the next step.
-
-## Documents
-
-| Document | What it covers |
+| Location | Responsibility |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Layers, modules, data flow, request lifecycle, tool surface |
-| [SETUP.md](SETUP.md) | Prerequisites, local setup, environment variables, external services |
-| [DECISIONS.md](DECISIONS.md) | Decision log (ADRs) and operational constraints learned |
-| [ACTIVITY_LOG.md](ACTIVITY_LOG.md) | Milestones, work in progress, next step |
-| [THREAT_MODEL.md](THREAT_MODEL.md) | What is enforced in code, what is not, adversarial cases |
-| [../README.md](../README.md) | Public front page and results table |
+| [Server](../src/jml_mcp/server.py) and [execution registration](../src/jml_mcp/server_execution.py) | MCP tool definitions |
+| [Tools](../src/jml_mcp/tools/) | Coordinate reads, planning, approvals and execution |
+| [Core](../src/jml_mcp/core/) | Data contracts, interfaces and pure policy logic |
+| [Adapters](../src/jml_mcp/adapters/) | Ticket and directory fakes, file loading, Gemini and storage |
+| [Infrastructure](../src/jml_mcp/infrastructure/) | Settings and dependency wiring |
+| [Configuration](../config/) | Company policy, roles and demo fixtures |
+| [Retrieval](../src/jml_mcp/retrieval/) and [runbooks](runbooks/) | Keyword search and bilingual source material |
+| [Evals](../evals/) and [tests](../tests/) | Synthetic cases, scoring, contract and integration tests |
+
+## Documentation map: when you change code
+
+| Tier | Update | When |
+|---|---|---|
+| 0. Overview | This page and, for public claims, the README | Capability, roadmap or navigation changes |
+| 1. Constraints | `THREAT_MODEL.md` and affected runbooks in both languages | Safety rules, limitations or operating policy change |
+| 2. Structure | `ARCHITECTURE.md` | Layers, data flow or lifecycle change |
+| 3. Operations | `SETUP.md`, `.env.example`, `OPERATIONS.md` | Settings, dependencies, failure handling or recovery change |
+| 4. Reference | `MCP_REFERENCE.md`, `EVALUATION.md` | Tool contracts, examples, scoring or measurements change |
+| 5. Decisions | `DECISIONS.md` | Record a significant choice and link superseded decisions |
+| History | `ACTIVITY_LOG.md` | Append milestones and maintain open work |
+
+Run `uv run pytest tests/docs` for guide links, settings, MCP examples and runbook checks.
+After editing searchable runbooks, [remeasure retrieval](EVALUATION.md#runbook-search).
+
+## Recent changes
+
+- Added runnable tool examples, local recovery steps and an evaluation guide.
+- Added optional SQLite persistence and recovery of interrupted steps (ADR-021).
+- Added one-step execution, audit history and the leaver cutoff (ADR-018 and ADR-020).
+
+[Full milestone history](ACTIVITY_LOG.md#milestones)

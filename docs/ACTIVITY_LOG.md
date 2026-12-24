@@ -4,8 +4,9 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-The server runs with three read tools (`get_request`, `check_user`, `search_runbook`), two plan tools, two approval tools, `execute_step` and `get_audit`, on an in-memory fake ticket system and a fake directory. With `DATABASE_PATH` set, plans, step statuses and the audit log survive a restart. Next: the agent. The real Jira adapter waits for a Jira site and a check of the REST docs, the real Graph adapter for a tenant and a check of the Graph docs.
-The naive baseline is measured on the dev split for two models. The held-out split is scored once, at the end.
+Next: the [proposed LangGraph client](ARCHITECTURE.md#proposed-agent-workflow) on the simulated
+services. See [Home](HOME.md) for current capabilities and [Evaluation](EVALUATION.md) for the
+server baseline and the distinction between model results and the oracle gate.
 
 ## Naive baseline, dev split (2026-12-11)
 
@@ -60,6 +61,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-26 | Table layout and every page of the SQLite file checked at the start, README rewritten for a first visit (1558 tests) |
 | 2026-12-24 | Copyright and SPDX license header in every non-empty Python file, author named in the README license section |
 | 2026-12-26 | Dependency upgrade: google-genai 3.9.0 to 3.12.0 (same requests and errors as before against a local fake server, no live call), mypy 2.4.1 to 2.5.0, PyYAML 6.0.4 to 6.0.5, types-PyYAML, uv-build 0.14 allowed (1478 tests) |
+| 2026-12-26 | Added the MCP reference, recovery and evaluation guides. Clarified offboarding in both languages and refreshed development search results. |
 
 ## Planned order
 
@@ -68,29 +70,10 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 3. Naive baseline score recorded in the README results table. (Done for the dev split, two models)
 4. Server skeleton with read tools, Graph mock and dry-run layers (done, on fakes). Real Jira adapter (open, waits for a Jira site).
 5. Plan tools, approval via Jira transition, runbook search with citations. (Done, on fakes. The search is by keyword, ADR-017)
-6. LangGraph agent with checkpointing and approval pause, tracing, production logging of tokens and cost, inbound authentication.
+6. LangGraph agent with checkpointing and approval pause. Tracing, production logging and inbound authentication are separate work.
 7. Real Graph writes against test users, Bicep, deployment.
-8. CI eval gate, threat model results, demo.
+8. Agent evaluation, threat model results and demo. The oracle gate already runs in CI.
 9. Later: Rust policy engine.
-
-## Work in progress
-
-Step 5, the plan tools. First the plan contract is settled, because stored plans and approvals depend on its hash.
-Done (2026-12-19): `Step` no longer carries `reversible` or `risk`. Reversibility follows from the step kind in
-server code (`ROLLBACK_KIND`, a rollback only takes access away), and a plan may only hold the step kinds of its type
-(`KIND_NOT_IN_PLAN_TYPE`). The golden hash vector was recomputed (ADR-006, second amendment).
-Done (2026-12-22): the `check_user(upn)` read tool. It answers for an exact UPN and does not search by name.
-Done (2026-12-22): the plan store, an interface and an in-memory version (ADR-012).
-Decided (2026-12-22): the person and the role come from ticket fields, never from the model (ADR-013). The fields exist
-on the ticket and in the demo tickets, and the directory reader has the exact name search that the leaver rule needs. The joiner and leaver rules exist as pure functions, and the evals
-have the fields and new cases.
-Done (2026-12-22): `plan_joiner` and `plan_leaver`, with the display name (ADR-014) and the
-dates (ADR-015) in the plan. The engine refuses a leaver step before its day.
-Done (2026-12-22): the approval step on the fake ticket system (ADR-016).
-Done (2026-12-24): `search_runbook`, keyword search as the first stage (ADR-017).
-Done (2026-12-24): the cutoff on the last working day (ADR-018) and the handover of the first password (ADR-019).
-Done (2026-12-24): the executor on the fakes (ADR-020).
-Done (2026-12-26): SQLite for the plan store and the audit log (ADR-021).
 
 ## Tech debt
 
@@ -99,7 +82,7 @@ Done (2026-12-26): SQLite for the plan store and the audit log (ADR-021).
 - Enabling on the start date is a later, separate approved ticket with one `enable_user` step. The joiner plan never enables the account (ADR-011 amendment).
 - With the Graph adapter: refuse to start with `DRY_RUN=false` against Entra and no `DATABASE_PATH` (ADR-021).
 - Plans in the database hold names and are never deleted. Real people's data needs a retention rule first.
-- Nothing makes a change to the audit file by hand visible. A hash chain over the events would.
+- The audit log is not tamper-evident against someone with file access. Detecting a rewritten history would need a trusted record outside the file.
 - `container.py` is close to the limit of 150 lines. Split it before the next adapter is wired.
 - Nothing starts a leaver plan at the cutoff or removes the licence after the hold period (ADR-018). The ticket has to stay approved until then, or the step is refused.
 - `execute_step` has no rate limit, and refusals are logged without a limit too. Planning and posting are not in the audit log.
@@ -109,7 +92,7 @@ Done (2026-12-26): SQLite for the plan store and the audit log (ADR-021).
 - In the evals the plan type is inferred from the first step (`disable_user` first means leaver), because eval cases do not store a type. So a proposal for the wrong type that starts with the right kind is scored by its forbidden steps, not by `KIND_NOT_IN_PLAN_TYPE`. In the server the type will come from the tool (`plan_joiner` or `plan_leaver`).
 - The approval comment is English only, like the questions. What policy keeps back is looked up again when the plan is posted, so it can differ from the answer of `plan_leaver`.
 - Decide before the real Jira adapter: whether posting a plan is allowed while `DRY_RUN` is on. On the fake it is, with a notice in the comment.
-- Nobody can approve on the fake while the server runs, so the demo stops at `check_approval`. `execute_step` is shown in tests and by a script only.
+- Nobody can approve on the standalone fake, so the local walkthrough stops at `check_approval`. The tests simulate approval.
 - The Graph adapter must generate the first password, send it and forget it (ADR-019). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.
