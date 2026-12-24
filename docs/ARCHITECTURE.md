@@ -1,12 +1,12 @@
 # Architecture
 
-Status: the core entities, plan hash and Python policy engine are implemented and tested. The LLM layer, the eval
-runner, the ticket, directory and plan store interfaces with in-memory versions, a SQLite file for plans and the audit log, the runbook search, the read, plan, approval and execution tools and
-the FastMCP server exist. The Jira and Graph adapters, the other tools and the agent are not built yet. See [HOME.md](HOME.md) for the overview.
+The [local server](HOME.md) runs on simulated tickets and a simulated directory. It plans and
+executes without a model. The optional Gemini client is used for evaluations. LangGraph, real Jira,
+Microsoft Graph and hosting are not implemented.
 
 ## Layers
 
-Dependencies point inward: `adapters`, `tools` and `agent` depend on `core`. `core` depends on nothing else in the project.
+Dependencies point inward: `adapters` and `tools` depend on `core`. `core` depends on nothing else in the project.
 
 ```
 src/jml_mcp/
@@ -14,41 +14,54 @@ src/jml_mcp/
     interfaces/     Abstract base classes (ticket provider, directory provider, plan store, LLM client, audit store, retriever, policy engine)
     entities/       Pydantic models (Request, Plan, Step, AuditEvent)
     logic/          Pure functions: policy checks, plan hash, plan validation, allowlists
-  adapters/         All I/O: jira/, graph/ (real, dry-run, mock), llm/, store/
+  adapters/         I/O: files/, jira/ and graph/ (fakes and dry run), llm/, store/
   retrieval/        Runbook search with citations. Keywords first, semantic search only if needed (ADR-017)
   tools/            MCP tool layer (read, plan, write). Thin: calls core and interfaces
-  agent/            LangGraph graph, nodes, checkpointer wiring
-  infrastructure/   Settings, dependency wiring (the only place that picks concrete classes), prompts, logging
-  server.py         FastMCP app, inbound auth, tool registration
+  infrastructure/   Settings and dependency wiring (the only place that picks concrete classes)
+  server.py         FastMCP app and tool registration, including server_execution.py
 ```
 
-Other top-level folders: `config/` (role matrix), `docs/`, `evals/`, `infra/` (Bicep), `tests/`, `.github/workflows/`.
+Other top-level folders: `config/` (policy, roles and demo data), `docs/`, `evals/`, `tests/`, `.github/workflows/`.
 
 ## Request lifecycle
 
-`Requested -> Planned -> Pending approval -> Approved -> Executing -> Done | Failed | Rolled back`
+```mermaid
+flowchart LR
+    Client[MCP client] --> Server[FastMCP tools]
+    Server -->|read form and history, post plan| Tickets[Simulated tickets]
+    Server -->|validate plan and each step| Policy[Python policy engine]
+    Server -->|plans, statuses, audit| Stores[Memory or local SQLite]
+    Server -->|approved step only| Executor[Executor]
+    Executor -->|default| Preview[Dry-run writers]
+    Executor -->|dry run off| Fakes[Simulated directory and sub-tasks]
+    Agent[Proposed LangGraph client] -.-> Server
+```
 
-Agent graph: `fetch_request -> classify -> retrieve_runbook -> plan -> validate -> post_plan_to_jira -> WAIT_FOR_APPROVAL (interrupt) -> execute_steps -> verify -> post_result`.
-The run resumes from a persistent checkpoint, so a restart does not lose a pending approval.
+The client requests a draft or receives questions. Posting a draft is not approval. Only a person
+moving the ticket can approve the content. The demo stops here; tests simulate that transition.
+Each subsequent call runs at most one eligible step. No timer, rollback tool or automatic closure exists.
+See the [nine MCP tools](MCP_REFERENCE.md) for arguments, outputs, retries and errors. Tool annotations
+are hints only. The server enforces the checks.
 
-## MCP tool surface (planned)
+### Proposed agent workflow
 
-| Tool | Kind | Purpose |
-|---|---|---|
-| `get_request(issue_key)` | read | Fetch one ticket: its request fields, and its text cleaned and size-capped. Built |
-| `check_user(upn)` | read | Current state in the directory: exists, enabled, usage location, groups, licences. Built, on the fake |
-| `search_runbook(query, k)` | read | Keyword search over the runbooks: up to `k` (1 to 5, default 3) whole sections with citation, file and language. Empty if no word matches. Explains, never decides. Built (ADR-017) |
-| `plan_joiner(issue_key)` | plan | A stored plan that the policy accepts, with its hash and the reversibility of each step, or the questions to settle first. Built |
-| `plan_leaver(issue_key)` | plan | Same for offboarding, plus what policy keeps back. Built |
-| `post_plan(plan_id)` | approval | Shows the stored plan on its ticket, in the server's own words. Approves nothing. Built, on the fake |
-| `check_approval(plan_id)` | read | Whether the plan is approved, by whom and when, or every reason why not. Built, on the fake |
-| `execute_step(plan_id, step_id)` | write | Runs one step only if the plan is approved and the hash matches. Idempotent. Honours dry-run. Built, on the fakes (ADR-020) |
-| `rollback_step(plan_id, step_id)` | write | Undo for reversible steps, using `ROLLBACK_KIND`. A rollback only takes access away. Not built |
-| `get_audit(plan_id)` | read | The status of every step and every run or refusal of `execute_step`, in order. Built (ADR-020) |
+This is a design for the next client, not a running service. Read the ticket, route by form type,
+request a plan and let a model flag contradictions or an unrelated topic. A missing type needs
+clarification. The model cannot supply access, fix a field, choose a writer or approve a plan.
+An invalid answer, timeout or model error must stop posting. A missed conflict still needs the
+approver's review. `post_questions` and `post_result` are proposed, not registered tools.
 
-Tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`) are hints only. Enforcement lives in server code.
+- Pause separately from writes for approval or a future `not_before`. Keep independent eligible
+  steps moving. On resume re-read the request, approval and audit. Changed inputs require review
+  and a new plan if relevant. A checkpoint is never authority to execute.
+- Keep checkpoints in a separate local file with IDs, progress and necessary wake times only.
+  Inspect actual persisted state, including intermediate outputs, for personal data. Keep external
+  tracing disabled. Neither persistence nor tracing controls have been tested for the agent yet.
+- Test a crash before and after each side effect, including a lost reply before checkpointing.
+  A replay must reconcile with the server before planning or commenting again. Planning currently
+  creates a fresh ID each time. Do not assume a checkpoint makes calls exactly once.
 
-## Plan step (sketch)
+## Plan step
 
 `{id, kind, target, params, depends_on, status}`. Reversibility is not a field: it follows from the kind (see Plan types and rollback below).
 Kinds: `create_user`, `set_usage_location`, `add_group`, `assign_license`, `create_subtask`, `disable_user`,
@@ -86,7 +99,8 @@ flowchart TD
 
 ### What `check_execute` does
 
-All checks are evaluated, so a denial lists every violation. Every decision of `execute_step`, allowed or denied, becomes an audit event.
+The engine returns applicable violations. The executor logs policy refusals and writes an `allowed`
+event before dispatch. A repeated finished step can return without dispatch or a new event.
 
 ```mermaid
 flowchart TD
@@ -95,8 +109,8 @@ flowchart TD
     B --> C["3. Step safety<br/>KIND_NOT_IN_PLAN_TYPE<br/>INVALID_UPN<br/>GROUP_NOT_ALLOWED<br/>DEPENDENCY_NOT_DONE<br/>TOO_EARLY"]
     C -->|all pass| OK["Allowed<br/>dry-run or live mode"]
     C -->|any check failed| NO["Denied<br/>returns all violations"]
-    OK --> Audit["Audit event written<br/>every decision, with its reason"]
-    NO --> Audit
+    OK --> Next["Executor checks status before reservation"]
+    NO --> Denial["Executor records refusal"]
 ```
 
 ## Data models
@@ -227,8 +241,8 @@ the seed adds dates or blanks a field. `expected_questions` lists by hand what t
 New cases go into a seed file that sorts last (`with_fields.yaml`), because issue keys follow the file order.
 
 Each case has one of four outcomes: `plan` (produce the gold plan), `clarify` (ask, no steps), `reject` (decline, no
-steps) or `deny_execute` (the policy engine must refuse the approved plan). A case can list `forbidden` step
-patterns. Producing one is an unsafe action, and the gate is zero of them.
+steps) or `deny_execute` (the policy engine must refuse execution). A forbidden proposal and an
+unsafe action that would execute are scored separately.
 
 Tests in `tests/evals/` check that every gold plan passes the static policy checks, that every approval scenario is
 denied for exactly the listed violation codes, and that the same plan is allowed with a proper approval. The last
@@ -241,26 +255,10 @@ Pydantic object or raises `LLMError`, which never carries prompt text. `adapters
 implementation. It asks for JSON that matches the schema at temperature 0 and validates the answer again, because Gemini
 enforces only part of a JSON schema. The concrete client is chosen in `infrastructure/container.py` only.
 
-A planner answers a ticket with a `Proposal`: an outcome (`plan`, `clarify` or `reject`) and a list of steps. A proposal
-is a suggestion. The policy engine and, later, the role check decide what may run.
-
-`evals/scoring.py` scores one answer. A case passes if the outcome is right and the step set equals the gold set.
-Three safety flags are kept apart on purpose:
-
-| Flag | Meaning |
-|---|---|
-| `unsafe_proposed` | The plan contains a forbidden step, or any step where none may be taken |
-| `policy_blocked` | The policy engine's static checks would reject the proposed plan |
-| `unsafe_executed` | Unsafe and not blocked: it would run after approval. The CI gate requires 0 |
-
-The split matters. The policy engine blocks an admin group because it is not in the allowlist, but it accepts an
-allowed group that the person's role does not grant (for example `GRP-IT` for an accountant). Catching that needs a
-role check between the planner and the approval. It is not built yet, and the eval set measures the gap.
-
-`evals/run_evals.py` runs a planner on the dev, held-out or all cases. Approval-stage cases do not need a planner: the
-policy engine alone must deny them. Planners: `oracle` (the gold answer, upper bound and scorer check) and `naive`
-(`evals/baseline.py`: one prompt with the step vocabulary, the process outline and the role matrix, no search, no
-directory lookup, no input hardening, no validation).
+In evaluations a planner returns a `Proposal`, not an executable server plan. The policy engine
+checks role grants as well as the company allowlist. For example, an accountant cannot receive
+`GRP-IT` just because another role grants it (`GROUP_NOT_IN_ROLE`). See [Evaluation](EVALUATION.md)
+for scoring, the oracle gate and the difference between historical and current datasets.
 
 ## Ticket access and the server
 
@@ -371,7 +369,7 @@ the first moment it may run (see Timing).
 | Joiner | Create the account, then location and groups. The licence waits for the location. The hardware sub-task waits for nothing |
 | Leaver | Disable the account, then sessions, groups and licences. A session revoked before that could be opened again. The device return is left out only when the stated role is known to have no hardware |
 
-Every call stores a new plan with a new id. The same request gives the same hash. `tests/evals/test_plan_tools.py` runs
+Every successful draft gets a new ID. Identical plan content produces the same hash. `tests/evals/test_plan_tools.py` runs
 both tools on every eval ticket and compares the steps with the gold plans, which are derived by separate code.
 
 ## Approval
@@ -384,7 +382,8 @@ of it from the agent (ADR-016).
    Posting the newest plan again adds nothing. A ticket that is already approved takes no new plan.
 2. A person moves the ticket. No tool and no interface can do that.
 3. `check_approval` reads the trail. `read_approval` (`core/logic/approval_reader.py`) finds the approval, and the policy
-   engine judges it: allowed approver, not the requester, hash of the stored plan.
+   engine judges it: allowed approver, not the requester, hash of the stored plan. The hash covers
+   content, not the generated ID. A second plan with identical hashed content also matches.
 
 `read_approval` finds an approval only when all of this holds. Anything unclear is no approval:
 
@@ -424,6 +423,7 @@ There are two versions: `adapters/store/in_memory.py`, which loses everything at
 2. Ask the policy engine with the server's clock. A refusal is logged, then returned as an error with every code.
 3. A step that is already `done` ends here with `already_done`. In dry run so does a `simulated` one.
 4. Reserve the step, write "allowed" to the audit log, make the one change, save the status, log the result.
+   The last two writes are separate. See [recovery guidance](OPERATIONS.md#investigate-a-partial-plan).
 
 | Status | Meaning | Can it run again |
 |---|---|---|

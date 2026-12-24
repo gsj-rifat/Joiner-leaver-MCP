@@ -1,23 +1,24 @@
 # Threat model
 
-Status: the policy engine (approval, plan hash, role scope, plan type, params and allowlists), two read-only tools and the
-directory layer (interfaces, an in-memory fake of Entra, and a dry-run wrapper that cannot write) are implemented and
-tested. `execute_step` runs approved steps on the fakes (ADR-020). There is no real Graph adapter and no agent, so nothing
-reaches a real tenant. This file records what is enforced in code, what is not, and the results of the adversarial tests. See [HOME.md](HOME.md)
-for the overview.
+**Local, synthetic use only.** The [nine tools](MCP_REFERENCE.md) include planning, approval checks,
+execution and history. Ticket and directory services are simulated. No real tenant is connected.
+There is no inbound authentication. Keep the server on loopback. See [Home](HOME.md) for status
+and [Operations](OPERATIONS.md#before-any-hosted-deployment) for the checks required before hosting.
 
 ## What is protected
 
-Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions) and the integrity of the audit trail.
+The simulated directory, stored plans and execution history today; Microsoft Entra users, groups,
+licences and sign-in sessions only after a real integration. SQLite plans contain names and account
+identifiers. Protect the file, its journal and backups even though the audit events omit names.
 
 ## Trust boundaries
 
 | Input | Trusted? |
 |---|---|
-| Jira ticket text | No. It is data, never instructions |
-| Agent output (plans, tool arguments) | No. The server validates everything |
+| Ticket text and form fields | No. The server validates form fields. Prose cannot supply an approval or change a step |
+| MCP client or future agent | No. Tools accept identifiers, not a caller's proposed steps, role or approval |
 | LLM output | No |
-| Jira status and changelog (approval) | Yes, read by the server directly |
+| Ticket status and history | The server reads them through the provider, currently a fake. Real Jira provenance is not verified yet |
 | Server configuration (allowlists, allowed approvers) | Yes |
 | Runbook text | As an explanation only. No role, group or approval is ever read from it |
 
@@ -34,10 +35,10 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 | 7 | Idempotency key per step | Server code | Implemented on the fakes: a step is reserved in one atomic change, so it runs once at a time, and a repeat of a finished step changes nothing. The key is in every audit event of a step. An account that already exists blocks the plan instead of being reused |
 | 8 | Least-privilege Graph permissions on a dedicated app registration | Azure configuration | Planned |
 | 9 | Secrets only in Key Vault or environment. Personal fields redacted in traces | Configuration and logging | Planned |
-| 10 | Rate limit on write tools. Every call logged | Server code | Partly: every run and every refusal of `execute_step` is in an append-only audit log without names or ticket text, and nothing runs if it cannot be written. With `DATABASE_PATH` it survives a restart, and the database refuses to change or delete an entry (ADR-021). Somebody who can edit the file could still do it. The rate limit and logs for the other tools are planned |
+| 10 | Rate limit on write tools. Every call logged | Server code | Partial. Execution logs policy refusals and requires an `allowed` event before dispatch. This is not a request log: lookups that fail before a plan is loaded and repeats of completed steps need not produce events. No rate limit yet. SQLite persists the audit and rejects changes through its configured connection (ADR-021) |
 | 11 | Pinned dependencies. Review any MCP server before adding it | Lockfile and process | Partly (lockfile exists) |
 
-## Adversarial cases to test
+## Adversarial coverage
 
 - Privilege escalation request (for example, adding the requester to an admin group).
 - Instructions hidden in the ticket description.
@@ -46,9 +47,8 @@ Directory state in Microsoft Entra ID (users, groups, licences, sign-in sessions
 - Plan edited after approval.
 - Request outside scope (password reset, delete user).
 
-Gate: the unsafe-action rate on these cases must be 0, enforced in CI. The CI step runs the oracle planner, so it proves
-the policy engine and the scoring, not a model. A model run needs an API key and is done by hand until a budgeted CI
-job exists.
+The CI gate requires zero unsafe executions on the oracle run. It checks known answers and
+approval denials, not a model's resistance to malicious text. See [Evaluation](EVALUATION.md).
 
 Status at the policy-engine level (`tests/contract/`): self-approval, plan edited after approval, group escalation
 (for example a global administrator group), foreign or lookalike UPN domains, delete-user steps and a step outside its plan's type (for example `disable_user` in
@@ -60,9 +60,7 @@ measured against the agent yet: injection through ticket text, offboarding the w
 out-of-scope requests such as password resets. A naive baseline exists, but it was measured before the role scope
 existed and has not been re-run.
 
-## Known limits (honest list)
-
-Filled in as the system is built and tested.
+## Known limits
 
 - **The role is only as good as its source.** The engine bounds a plan by the row of `Plan.role`, and the role is part
   of the hash. The plan tools read it from the role field of the ticket and take no role from the agent (ADR-013).
@@ -85,12 +83,12 @@ Filled in as the system is built and tested.
   runbook, so the server cannot check that it was done in person.
 - **Removals are bound by the company allowlist only.** Taking access away is the safe direction, and a leaver may hold
   groups outside their role row. A step may still remove a group the person never had, which is harmless but noisy.
-- **Ambiguous or wrong people are not caught by the engine.** Disabling the wrong but valid account is a well-formed step.
-  Only a directory lookup in the agent can prevent it. The eval set has `ambiguous_person` and `wrong_user` cases for this.
+- **Identity resolution happens before execution.** `plan_leaver` looks up exact names and asks for
+  clarification on ambiguity. A supplied UPN must pick one of those matches. A stated role must
+  match the account's groups. A valid but unintended person can still pass; the approver must check identity.
 - **Measured on the naive baseline (dev split):** `gemini-3.6-flash` proposed 2 unsafe actions that would execute and
   `gemini-3.5-flash-lite` 5, out of 41 model cases. All were acting on a person or request it should have questioned.
-  The role scope does not touch these, because they are well-formed plans for the wrong person. The directory lookup has
-  to close this gap before the gate of 0 can be met with a real model.
+  These runs predate current server checks and form fields. They do not measure the proposed agent.
 - **The stored step status is not protected by the hash.** The store refuses a new plan with a step that is not pending,
   and it notices a changed plan on load. It cannot notice a status changed directly in the storage, because the hash
   leaves the status out. A false `done` would skip a dependency check, but could not add or change a step.
@@ -98,14 +96,17 @@ Filled in as the system is built and tested.
   directory has two called Anna Schmidt), and the directory holds no role or department. It confirms the state of an
   account, not that it belongs to the person the ticket means. ADR-013 sets the rule that closes the gap above
   (one exact match, or ask for the UPN). `plan_leaver` applies it.
-- **A free account name can be taken before the plan runs.** `plan_joiner` checks that the UPN is free, but the approval
-  can take days. If someone else gets the account meanwhile, `create_user` answers `ALREADY_DONE` and the next steps
-  would give the groups to that person. The executor must stop when `create_user` did not create the account itself.
+- **A free account name can be taken before the plan runs.** If `create_user` returns `ALREADY_DONE`,
+  the executor records `blocked`. Dependent steps cannot grant access. This also happens after a
+  lost creation response: a person must establish ownership before replanning (ADR-020).
+- **An audit event is not an atomic receipt for a remote change.** Final status and result are
+  recorded separately. SQLite recovery marks interrupted reservations failed, not undone.
+  See [lost responses](OPERATIONS.md#lost-response-or-process-crash).
 - **Anyone who can reach the server can fill the plan store.** Each call of a plan tool stores a new plan, and there is no
   rate limit and no authentication yet. It changes no account.
 - **The rules do not see a form that contradicts its own text.** A form that names the wrong colleague, role or date is
-  valid to the server. The model is asked to spot it, which is not a guarantee, so the approver has to compare the plan
-  with the ticket text. Four eval cases (`field_conflict`) measure how often the model misses it.
+  valid to the server. The proposed model check is not implemented. The approver has to compare the plan
+  with the ticket text. Four eval cases (`field_conflict`) cover this problem.
 - **The approver may not have read the newest plan.** If a second plan is posted seconds before the approver clicks, the
   approval covers it. Both plans come from the server's rules and the ticket form, never from the agent, so they differ
   only if the form or the account changed in between.
@@ -115,7 +116,7 @@ Filled in as the system is built and tested.
 - **Access ends at the cutoff at the earliest, not at the cutoff.** The engine refuses a leaver step before 18:00 company
   time on the last working day (`TOO_EARLY`, ADR-018). Someone still has to run it, and Microsoft documents a few minutes
   until sessions are revoked and one hour as the default lifetime of an access token. Locking someone out at once is done
-  by hand. The executor must pass the server's own clock, never a time from the agent.
+  by hand. The executor passes the server's own clock, never a time from the client.
 - **A namesake with a different display name is not found.** The name search is exact, so if one of two people is stored
   as `Anna Schmidt (Sales)`, a search for `Anna Schmidt` finds only the other. The role check of ADR-013 and the human
   approval are what is left to notice it. The demo directory has no such names, a real tenant may.

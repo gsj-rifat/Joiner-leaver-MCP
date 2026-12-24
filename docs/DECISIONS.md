@@ -164,6 +164,7 @@ See [HOME.md](HOME.md) for the overview.
 - **Alternatives:** Pieces of four letters instead of words (a tie on tickets, 48 of 58 in the top 3, but "What is the capital of France" matched 13 sections); a cutoff on the score ("Lizenz" scored lower than "xylophone banana", so good answers would go first); a list of synonyms (it would be written to fit the dev cases); embeddings now (a paid call or a large package, before a need was measured).
 - **Consequences:** A question in words the runbooks do not use is missed: "sign off" for approve, "Handy" for Diensthandy, "consultants" for contractors. 8 of the 36 questions miss the top 3 for this kind of reason, and out-of-scope tickets rarely find their section. A stray shared word still returns passages, so a passage is no proof that the runbooks cover a question. Whether this needs semantic search is judged with the agent, which writes its own queries and can try again. The questions were written by someone who knew the runbooks, so they are probably easier than real ones. They were not used for tuning and must not be: for tuning, write new ones. The held-out split was not scored.
 - **Re-measured (2026-12-24), after ADR-018 and ADR-019 added text to the runbooks:** nothing was tuned. Top 3 on ticket text went from 25 to 24 of 28 in German and from 23 to 22 of 30 in English, where the fixed answer has 23. The short questions stayed at 15 and 13 of 18. A change of one case is within noise, but it shows that every runbook edit moves the ranking a little.
+- **Current results:** these figures describe the runbooks at the time of the decision. See [Evaluation](EVALUATION.md#runbook-search) for the latest development run.
 
 ## ADR-018: A leaver keeps access until a company-wide cutoff on the last working day
 
@@ -195,22 +196,22 @@ See [HOME.md](HOME.md) for the overview.
 - **Recording:** The reservation is one atomic change of status in the plan store, so two calls cannot both run a step. Reserving, changing and recording happen in a task of their own, which goes on when the caller disconnects. If the first log entry cannot be written, nothing runs. If the status cannot be saved after the change, the step stays `running` and nobody can run it twice.
 - **Audit log:** Append-only. An event holds the plan and step id, the step kind, the mode, the approver's id, the result and the idempotency key (hash of the approved plan plus step id). It holds no name, account name, group or ticket text. An unknown step id is not logged, because that text comes from the agent.
 - **Sub-tasks:** A ticket gets one sub-task per topic, whichever plan asks for it. The dry-run writer holds only a reader, like the one for the directory.
-- **Storage:** Plans, statuses and audit events are in memory. SQLite is the next step and has to exist before any real write, because a licence step waits for the hold period.
+- **Storage at the time of this decision:** Plans, statuses and audit events were in memory. ADR-021 adds optional SQLite persistence. Durable storage is required before real writes because a licence step waits for the hold period.
 - **Alternatives:** Stop the whole plan at the first failure (one failed group removal would leave a leaver's other access in place); undo automatically (changes nobody approved, and the undo can fail too); one call for a whole plan (hides which step failed, and an approval taken back would not stop it).
 - **Consequences:**
   - The approval has to stay on the ticket until the last step ran, for a leaver until the licence is removed. Moving the ticket on earlier makes the server refuse the rest.
   - `StepStatus` has the new values `running`, `simulated` and `blocked`. The hash leaves the status out, so approvals and the golden vector stay valid. The Rust engine has to follow the rule for `simulated`.
   - The approval binds the hash and not the plan id, so a second plan with the same content is approved too. Its steps find the work already done, or stop at the existing account.
-  - A step can stay `running` after a crash. With SQLite that needs a rule for how a person releases it.
+  - **Superseded by ADR-021:** the original proposal was for a person to release a step left `running` after a crash. SQLite now releases it at startup.
   - Not covered yet: rollback, starting steps by a timer, rate limits, and events for planning and posting.
 
 ## ADR-021: One SQLite file for plans, statuses and the audit log, and interrupted steps fail at the next start
 
 - **Decision:** With `DATABASE_PATH` set, plans, step statuses and audit events are kept in one SQLite file behind the interfaces of ADR-012 and ADR-020. Without it they stay in memory. It uses `sqlite3` from the standard library, called in a thread so that the disk does not block the server.
-- **After a crash:** A step that is still `running` when the server starts becomes `failed`, and the audit log gets an entry with the reason `INTERRUPTED`, both in one transaction. No person has to release it, which ADR-020 had expected. It is safe because only one server can hold the file, so nothing can still be working on the step, and because a retry was safe already: a change that did happen answers `ALREADY_DONE`, and an account that exists blocks the plan.
+- **After a crash:** A step still `running` at startup becomes `failed`, with an `INTERRUPTED` audit event in the same transaction. No person has to release the reservation. Recovery does not retry the step. The lock excludes another local worker, but cannot rule out an outstanding external request. Reconcile uncertain results before retrying. An existing account blocks creation, while session revocation can run again. See [Operations](OPERATIONS.md#lost-response-or-process-crash).
 - **One server per file:** The server locks the file for as long as it runs. A second one does not start. The operating system drops the lock when the process ends, also after a crash.
 - **Durability:** `synchronous=EXTRA`. SQLite's documentation does not promise that a commit with `FULL` survives a power cut in the default journal mode. A write took about 15 ms on the development machine.
-- **What the database enforces:** Triggers refuse to change or delete an audit event and to change a stored plan, also through `INSERT OR REPLACE`. They stop a mistake in code. They do not stop a person who can edit the file, who could remove the trigger first. A changed plan is still caught by its hash, a changed status or event is not.
+- **What the database enforces:** Audit triggers reject updates and deletes, including replacement on the server connection with recursive triggers enabled. The plan store inserts each ID once and the plan trigger rejects `UPDATE`; it does not prohibit direct deletion or replacement of a plan. The store checks content against its saved hash, not step status. These checks do not make a writable file tamper-proof.
 - **Unknown files:** A file of another program, of a newer version, with other tables or triggers than its version has, or with a damaged page stops the start and is not changed. A single plan that cannot be read is refused when somebody asks for it, so it does not block the others.
 - **Alternatives for the crash:** A person releases the step with a command (a leaver keeps access until someone notices); release it after some minutes (a slow call may still be running, so a step could run twice).
 - **Other alternatives:** `aiosqlite` or SQLAlchemy (one more dependency for three tables); always writing a file (every local run would leave names on the disk); WAL mode (made for many readers, and there is one server).
@@ -229,4 +230,5 @@ See [HOME.md](HOME.md) for the overview.
 
 ## Operational constraints learned
 
-None yet.
+Runbook wording affects keyword ranking even when section IDs do not change. After editing the
+searchable text, check both languages and refresh the [development report](EVALUATION.md#runbook-search).
