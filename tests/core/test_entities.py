@@ -152,7 +152,9 @@ def test_approval_record_holds_hash_and_time() -> None:
     record = ApprovalRecord(
         ticket_status="Approved",
         approver_id="acc-2",
+        approved_plan_id="plan-1",
         approved_hash="abc",
+        form_hash="def",
         approved_at=datetime(2026, 12, 10, 10, 0, tzinfo=UTC),
     )
     assert record.approved_hash == "abc"

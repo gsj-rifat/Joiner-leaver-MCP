@@ -15,9 +15,9 @@ class ApprovalRecord(FrozenModel):
 
     ticket_status: str
     approver_id: str
-    approved_plan_id: str = ""
+    approved_plan_id: str
     approved_hash: str
-    form_hash: str = ""
+    form_hash: str
     approved_at: datetime
 
 
