@@ -108,3 +108,25 @@ async def test_a_lost_database_is_a_store_error_for_every_call(
         await audit.append(EVENT)
     with pytest.raises(AuditError):
         await audit.events("plan-1")
+
+
+async def test_a_damaged_plan_is_not_reused_and_does_not_block_its_ticket(
+    database: Database, make_plan: PlanFactory
+) -> None:
+    store = SqlitePlanStore(database)
+    await store.save_or_reuse(make_plan())
+    _run(database, "DROP TRIGGER plans_no_update", "UPDATE plans SET content = 'no json'")
+    fresh = await store.save_or_reuse(make_plan(plan_id="plan-2"))
+    assert fresh.plan.plan_id == "plan-2"
+    assert await store.save_or_reuse(make_plan(plan_id="plan-3")) == fresh
+
+
+async def test_a_plan_saved_before_a_restart_is_reused(
+    tmp_path: Path, make_plan: PlanFactory
+) -> None:
+    """The caller crashed with the server, before it could note the plan id."""
+    first = Database(tmp_path / "jml.db")
+    saved = await SqlitePlanStore(first).save_or_reuse(make_plan())
+    first.close()
+    again = SqlitePlanStore(Database(tmp_path / "jml.db"))
+    assert await again.save_or_reuse(make_plan(plan_id="plan-2")) == saved

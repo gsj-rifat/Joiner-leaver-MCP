@@ -35,6 +35,13 @@ _CLAIMABLE = frozenset({StepStatus.PENDING, StepStatus.FAILED, StepStatus.SIMULA
 _RESULTS = frozenset({StepStatus.DONE, StepStatus.SIMULATED, StepStatus.FAILED, StepStatus.BLOCKED})
 
 
+def _new_record(plan: Plan) -> StoredPlan:
+    # The hash leaves the status out, so a false `done` would go unnoticed later.
+    if any(step.status is not StepStatus.PENDING for step in plan.steps):
+        raise PlanNotNew("a new plan may only hold pending steps")
+    return StoredPlan(plan=plan, plan_hash=plan_hash(plan))
+
+
 class PlanStore(ABC):
     """Keeps every plan with its hash, so an approval can be held against what was planned.
 
@@ -44,12 +51,23 @@ class PlanStore(ABC):
 
     async def save(self, plan: Plan) -> StoredPlan:
         """Store a new plan. Raises `PlanExists` or `PlanNotNew`."""
-        # The hash leaves the status out, so a false `done` would go unnoticed later.
-        if any(step.status is not StepStatus.PENDING for step in plan.steps):
-            raise PlanNotNew("a new plan may only hold pending steps")
-        record = StoredPlan(plan=plan, plan_hash=plan_hash(plan))
+        record = _new_record(plan)
         await self._insert(record)
         return record
+
+    async def save_or_reuse(self, plan: Plan) -> StoredPlan:
+        """Store a new plan, or return the newest one with the same content nobody has started.
+
+        So a caller that lost the answer, or crashed, gets its plan back and not a second one.
+        """
+        record = _new_record(plan)
+        plan_id = await self._insert_or_find(record)
+        try:
+            return await self.get(plan_id)
+        except PlanCorrupted:
+            if plan_id == plan.plan_id:
+                raise
+            return await self.save(plan)  # a damaged record must not block the ticket for good
 
     async def get(self, plan_id: str) -> StoredPlan:
         """Return the stored plan. Raises `PlanNotFound` or `PlanCorrupted`."""
@@ -76,6 +94,11 @@ class PlanStore(ABC):
     @abstractmethod
     async def _insert(self, record: StoredPlan) -> None:
         """Add the record in one atomic step, or raise `PlanExists` if its plan id is taken."""
+
+    @abstractmethod
+    async def _insert_or_find(self, record: StoredPlan) -> str:
+        """The id of the newest stored plan with this hash whose steps are all pending. If there is
+        none, add the record as `_insert` does and return its id. All in one atomic step."""
 
     @abstractmethod
     async def _load(self, plan_id: str) -> StoredPlan:

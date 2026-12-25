@@ -29,6 +29,7 @@ def sqlite(folder: Path) -> PlanStore:
     return SqlitePlanStore(Database(folder / "plans.db"))
 
 
+RESULTS = (StepStatus.DONE, StepStatus.SIMULATED, StepStatus.FAILED, StepStatus.BLOCKED)
 STORE_FACTORIES: list[StoreFactory] = [in_memory, sqlite]
 
 
@@ -102,3 +103,60 @@ async def test_a_new_plan_cannot_claim_a_step_already_ran(
         await store.save(plan)
     with pytest.raises(PlanNotFound):
         await store.get("plan-1")
+
+
+async def test_the_same_content_again_gives_the_plan_stored_before(
+    store: PlanStore, make_plan: PlanFactory
+) -> None:
+    first = await store.save_or_reuse(make_plan())
+    assert first == await store.get("plan-1")
+    assert await store.save_or_reuse(make_plan(plan_id="plan-2")) == first
+    with pytest.raises(PlanNotFound):
+        await store.get("plan-2")
+
+
+async def test_other_content_is_another_plan(store: PlanStore, make_plan: PlanFactory) -> None:
+    await store.save_or_reuse(make_plan())
+    other = await store.save_or_reuse(make_plan(plan_id="plan-2", form_hash="form-2"))
+    assert other.plan.plan_id == "plan-2"
+    assert (await store.save_or_reuse(make_plan(plan_id="plan-3"))).plan.plan_id == "plan-1"
+
+
+@pytest.mark.parametrize("result", [None, *RESULTS])
+async def test_a_plan_somebody_started_is_not_reused(
+    store: PlanStore, make_plan: PlanFactory, make_step: StepFactory, result: StepStatus | None
+) -> None:
+    """One started step is enough, whichever it is. Its plan has a history of its own."""
+    steps = (make_step("s1"), make_step("s2"))
+    await store.save_or_reuse(make_plan(steps=steps))
+    await store.claim_step("plan-1", "s2", StepStatus.PENDING)
+    if result is not None:
+        await store.finish_step("plan-1", "s2", result)
+    fresh = await store.save_or_reuse(make_plan(plan_id="plan-2", steps=steps))
+    assert fresh.plan.plan_id == "plan-2"
+    assert {step.status for step in fresh.plan.steps} == {StepStatus.PENDING}
+
+
+async def test_of_two_unstarted_twins_the_newest_is_reused(
+    store: PlanStore, make_plan: PlanFactory
+) -> None:
+    for plan_id in ("plan-b", "plan-a"):
+        await store.save(make_plan(plan_id=plan_id))
+    assert (await store.save_or_reuse(make_plan(plan_id="plan-c"))).plan.plan_id == "plan-a"
+
+
+async def test_many_equal_calls_at_once_store_one_plan(
+    store: PlanStore, make_plan: PlanFactory
+) -> None:
+    plans = [make_plan(plan_id=f"plan-{number}") for number in range(5)]
+    saved = await asyncio.gather(*(store.save_or_reuse(plan) for plan in plans))
+    assert len({record.plan.plan_id for record in saved}) == 1
+
+
+async def test_reuse_cannot_bring_in_a_step_that_claims_it_ran(
+    store: PlanStore, make_plan: PlanFactory, make_step: StepFactory
+) -> None:
+    await store.save_or_reuse(make_plan())
+    done = make_plan(plan_id="plan-2", steps=(make_step(status=StepStatus.DONE),))
+    with pytest.raises(PlanNotNew):
+        await store.save_or_reuse(done)
