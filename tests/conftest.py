@@ -36,6 +36,7 @@ def make_plan(make_step: StepFactory) -> PlanFactory:
             "steps": steps if steps is not None else (make_step(),),
             "start_date": START_DATE,
             "end_date": LAST_DAY,
+            "form_hash": "form-1",
             "created_at": CREATED_AT,
         }
         return Plan(**(fields | overrides))

@@ -66,7 +66,7 @@ class Plan(FrozenModel):
     role: str | None = Field(default=None, min_length=1)  # set by the server, part of the hash
     start_date: date | None = None  # first working day, required for a joiner
     end_date: date | None = None  # last working day, required for a leaver
-    form_hash: str = ""  # the request form this plan was made from
+    form_hash: str = Field(min_length=1)  # the request form this plan was made from
     steps: tuple[Step, ...]
     created_at: datetime
 

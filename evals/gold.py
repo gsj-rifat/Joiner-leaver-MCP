@@ -49,6 +49,9 @@ def leaver_steps(matrix: RoleMatrix, role: str, upn: str, issue: str) -> list[Go
     return steps
 
 
+NO_FORM = "no-form"  # gold plans test the steps, not the form they came from
+
+
 def default_citations(seed: Seed) -> tuple[str, ...]:
     """Runbook sections a good answer is based on. `topic#anchor` matches both languages."""
     if seed.citations is not None:
@@ -103,6 +106,7 @@ def steps_to_plan(
         role=role,
         start_date=PLAN_DAY,
         end_date=PLAN_DAY,
+        form_hash=NO_FORM,
         steps=tuple(steps),
         created_at=datetime(2026, 12, 10, tzinfo=UTC),
     )
