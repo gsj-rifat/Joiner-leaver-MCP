@@ -15,7 +15,7 @@ def newest_post(posts: tuple[PlanPost, ...]) -> PlanPost | None:
 
 
 def read_approval(
-    trail: TicketTrail, ticket_status: str, approved_status: str
+    trail: TicketTrail, ticket_status: str, approved_status: str, form_hash: str = ""
 ) -> ApprovalRecord | None:
     """Who approved which plan, read from the ticket alone. None if there is no clear approval.
 
@@ -35,6 +35,8 @@ def read_approval(
     return ApprovalRecord(
         ticket_status=ticket_status,
         approver_id=last_moves[0].author_id,
+        approved_plan_id=post.plan_id,
         approved_hash=post.plan_hash,
+        form_hash=form_hash,
         approved_at=moved_at,
     )

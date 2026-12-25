@@ -8,11 +8,16 @@ from .policy import Violation
 
 
 class ApprovalRecord(FrozenModel):
-    """Approval facts read by the server from the Jira changelog. Never supplied by the agent."""
+    """Approval facts read by the server from the ticket. Never supplied by the agent.
+
+    `form_hash` is the request form as it is now, not as it was at the time of the approval.
+    """
 
     ticket_status: str
     approver_id: str
+    approved_plan_id: str = ""
     approved_hash: str
+    form_hash: str = ""
     approved_at: datetime
 
 

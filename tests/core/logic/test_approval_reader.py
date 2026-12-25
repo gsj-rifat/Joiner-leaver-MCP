@@ -31,12 +31,17 @@ def _read(
     changes: list[StatusChange], posts: list[PlanPost], status: str = "Approved"
 ) -> ApprovalRecord | None:
     trail = TicketTrail(status_changes=tuple(changes), plan_posts=tuple(posts))
-    return read_approval(trail, status, "Approved")
+    return read_approval(trail, status, "Approved", "form-now")
 
 
 def test_the_approval_covers_the_plan_shown_before_it() -> None:
     assert _read([_change(5)], [_post(1)]) == ApprovalRecord(
-        ticket_status="Approved", approver_id=BOSS, approved_hash="hash-a", approved_at=_at(5)
+        ticket_status="Approved",
+        approver_id=BOSS,
+        approved_plan_id="plan-hash-a",
+        approved_hash="hash-a",
+        form_hash="form-now",
+        approved_at=_at(5),
     )
 
 
