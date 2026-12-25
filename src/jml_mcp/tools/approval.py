@@ -18,6 +18,7 @@ from jml_mcp.core.interfaces.plans import PlanStore
 from jml_mcp.core.interfaces.policy import PolicyEngine
 from jml_mcp.core.interfaces.tickets import TicketSystem
 from jml_mcp.core.logic.approval_reader import newest_post, read_approval
+from jml_mcp.core.logic.form_hash import form_hash
 from jml_mcp.core.logic.leaver_rules import leaver_removals
 from jml_mcp.core.logic.plan_text import render_plan
 from jml_mcp.tools.errors import provider_errors
@@ -74,7 +75,8 @@ async def approval_on_ticket(
     """The requester, and the approval as the ticket shows it right now, or None."""
     ticket = await tickets.get_ticket(issue_key)
     trail = await tickets.get_trail(issue_key)
-    return ticket.reporter_id, read_approval(trail, ticket.status, settings.approved_status)
+    form = form_hash(ticket.fields)
+    return ticket.reporter_id, read_approval(trail, ticket.status, settings.approved_status, form)
 
 
 async def check_approval(approvals: Approvals, plan_id: str) -> ApprovalCheck:
