@@ -16,6 +16,9 @@ from jml_mcp.core.interfaces.plans import (
 )
 
 _MOVE = "UPDATE steps SET status = ? WHERE plan_id = ? AND step_id = ? AND status = ?"
+_FIND_UNSTARTED = """SELECT plan_id FROM plans WHERE plan_hash = ? AND NOT EXISTS
+ (SELECT 1 FROM steps WHERE steps.plan_id = plans.plan_id AND steps.status <> ?)
+ ORDER BY plans.rowid DESC LIMIT 1"""
 _FIND_STEP = "SELECT 1 FROM steps WHERE plan_id = ? AND step_id = ?"
 
 
@@ -34,18 +37,18 @@ class SqlitePlanStore(PlanStore):
             raise PlanStoreError("the database could not do it") from None
 
     async def _insert(self, record: StoredPlan) -> None:
-        plan = record.plan
-        row = (plan.plan_id, record.plan_hash, plan.model_dump_json())
-        steps = [(plan.plan_id, step.id, step.status.value) for step in plan.steps]
+        await self._run(lambda connection: _write(connection, record))
 
-        def work(connection: sqlite3.Connection) -> None:
-            try:
-                connection.execute("INSERT INTO plans VALUES(?, ?, ?)", row)
-            except sqlite3.IntegrityError:
-                raise PlanExists("a plan with this id is already stored") from None
-            connection.executemany("INSERT INTO steps VALUES(?, ?, ?)", steps)
+    async def _insert_or_find(self, record: StoredPlan) -> str:
+        def work(connection: sqlite3.Connection) -> str:
+            wanted = (record.plan_hash, StepStatus.PENDING.value)
+            found = connection.execute(_FIND_UNSTARTED, wanted).fetchone()
+            if found is not None:
+                return str(found[0])
+            _write(connection, record)
+            return record.plan.plan_id
 
-        await self._run(work)
+        return await self._run(work)
 
     async def _load(self, plan_id: str) -> StoredPlan:
         def work(connection: sqlite3.Connection) -> tuple[tuple[str, str] | None, dict[str, str]]:
@@ -75,6 +78,17 @@ class SqlitePlanStore(PlanStore):
             raise StepNotFree("the step has another status")
 
         await self._run(work)
+
+
+def _write(connection: sqlite3.Connection, record: StoredPlan) -> None:
+    plan = record.plan
+    row = (plan.plan_id, record.plan_hash, plan.model_dump_json())
+    try:
+        connection.execute("INSERT INTO plans VALUES(?, ?, ?)", row)
+    except sqlite3.IntegrityError:
+        raise PlanExists("a plan with this id is already stored") from None
+    steps = [(plan.plan_id, step.id, step.status.value) for step in plan.steps]
+    connection.executemany("INSERT INTO steps VALUES(?, ?, ?)", steps)
 
 
 def _read(plan_hash: str, content: str, statuses: dict[str, str]) -> StoredPlan:
