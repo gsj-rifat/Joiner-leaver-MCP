@@ -80,6 +80,10 @@ def test_dry_run_still_enforces_every_rule(
         ({"approver_id": "acc-stranger"}, Code.APPROVER_NOT_ALLOWED),
         ({"approver_id": " acc-approver"}, Code.APPROVER_NOT_ALLOWED),
         ({"approved_hash": "0" * 64}, Code.HASH_MISMATCH),
+        ({"approved_plan_id": "plan-2"}, Code.PLAN_MISMATCH),
+        ({"approved_plan_id": "PLAN-1"}, Code.PLAN_MISMATCH),
+        ({"form_hash": "form-2"}, Code.FORM_CHANGED),
+        ({"form_hash": ""}, Code.FORM_CHANGED),
     ],
 )
 def test_approval_record_violations(

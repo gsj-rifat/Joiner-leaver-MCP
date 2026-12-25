@@ -60,6 +60,11 @@ class Desk:
         assert draft is not None
         return draft.plan_id
 
+    async def plan_with_another_form(self) -> str:
+        changed = TicketFields.model_validate(JOINER | {"start_date": "2027-03-01"})
+        self.tickets.set_fields("HR-1", changed)
+        return await self.plan()
+
     async def codes(self, plan_id: str) -> tuple[bool, set[ViolationCode]]:
         check = await check_approval(self.approvals, plan_id)
         return check.approved, {reason.code for reason in check.reasons}
@@ -121,20 +126,19 @@ async def test_a_plan_that_was_never_posted_is_not_approved_by_a_moved_ticket() 
 async def test_only_the_plan_that_was_shown_is_approved() -> None:
     desk = Desk()
     first = await desk.plan()
-    changed = TicketFields.model_validate(JOINER | {"start_date": "2027-03-01"})
-    desk.tickets.set_fields("HR-1", changed)
-    second = await desk.plan()
     await post_plan(desk.approvals, first)
     desk.tickets.set_status("HR-1", "Approved", BOSS)
     assert await desk.codes(first) == (True, set())
-    assert await desk.codes(second) == (False, {Code.HASH_MISMATCH})
+    second = await desk.plan_with_another_form()
+    assert await desk.codes(first) == (False, {Code.FORM_CHANGED})
+    assert await desk.codes(second) == (False, {Code.HASH_MISMATCH, Code.PLAN_MISMATCH})
 
 
 async def test_an_approved_ticket_takes_no_new_plan() -> None:
     desk = Desk()
-    first, second = await desk.plan(), await desk.plan()
-    await post_plan(desk.approvals, first)
+    await post_plan(desk.approvals, await desk.plan())
     desk.tickets.set_status("HR-1", "Approved", BOSS)
+    second = await desk.plan_with_another_form()
     with pytest.raises(ToolError, match="already approved"):
         await post_plan(desk.approvals, second)
     assert len(desk.tickets.plan_texts("HR-1")) == 1

@@ -12,8 +12,7 @@ from jml_mcp.core.entities.policy import (
     ViolationCode,
 )
 from jml_mcp.core.interfaces.policy import PolicyEngine
-from jml_mcp.core.logic.approval_rules import approval_violations
-from jml_mcp.core.logic.plan_hash import plan_hash
+from jml_mcp.core.logic.approval_rules import approval_violations, binding_violations
 from jml_mcp.core.logic.step_rules import dependency_violations, static_violations
 from jml_mcp.core.logic.timing_rules import timing_violations
 
@@ -37,10 +36,7 @@ class PythonPolicyEngine(PolicyEngine):
         local_now: datetime,
     ) -> PolicyDecision:
         found = approval_violations(approval, requester_id, self._settings)
-        if approval.approved_hash != plan_hash(plan):
-            found.append(
-                Violation(code=ViolationCode.HASH_MISMATCH, message="plan changed after approval")
-            )
+        found += binding_violations(approval, plan)
         step = next((candidate for candidate in plan.steps if candidate.id == step_id), None)
         if step is None:
             found.append(Violation(code=ViolationCode.UNKNOWN_STEP, message="step is not in plan"))
