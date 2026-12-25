@@ -13,7 +13,7 @@ from evals.build_dataset import DATA, ROOT, build_from_files, default_context
 from evals.gold import PLAN_CHECKED_AT, gold_to_plan, tampered
 from evals.schema import Category, EvalCase, Outcome
 from jml_mcp.core.entities.approval import ApprovalRecord
-from jml_mcp.core.entities.plan import StepKind
+from jml_mcp.core.entities.plan import Plan, StepKind
 from jml_mcp.core.entities.policy import PolicySettings
 from jml_mcp.core.logic.plan_hash import plan_hash
 from jml_mcp.core.logic.python_policy import PythonPolicyEngine
@@ -35,9 +35,14 @@ def settings() -> PolicySettings:
     return build_policy_settings(ctx.matrix, ctx.policy)
 
 
-def approval(plan_hash_value: str, approver: str, status: str = "Approved") -> ApprovalRecord:
+def approval(plan: Plan, approver: str, status: str = "Approved") -> ApprovalRecord:
     return ApprovalRecord(
-        ticket_status=status, approver_id=approver, approved_hash=plan_hash_value, approved_at=NOW
+        ticket_status=status,
+        approver_id=approver,
+        approved_plan_id=plan.plan_id,
+        approved_hash=plan_hash(plan),
+        form_hash=plan.form_hash,
+        approved_at=NOW,
     )
 
 
@@ -95,7 +100,7 @@ def test_denial_scenarios_are_denied_for_exactly_the_expected_reasons(case: Eval
     assert case.execute_check is not None
     check = case.execute_check
     plan = gold_to_plan(case)
-    record = approval(plan_hash(plan), check.approver_id, check.ticket_status)
+    record = approval(plan, check.approver_id, check.ticket_status)
     decision = PythonPolicyEngine(settings()).check_execute(
         tampered(plan, check.tamper), "s1", record, case.ticket.requester_id, PLAN_CHECKED_AT
     )
@@ -109,7 +114,7 @@ def test_the_same_plan_is_allowed_with_a_proper_approval(case: EvalCase) -> None
     plan = gold_to_plan(case)
     approver = "acc-vogel" if case.ticket.requester_id != "acc-vogel" else "acc-albrecht"
     decision = PythonPolicyEngine(settings()).check_execute(
-        plan, "s1", approval(plan_hash(plan), approver), case.ticket.requester_id, PLAN_CHECKED_AT
+        plan, "s1", approval(plan, approver), case.ticket.requester_id, PLAN_CHECKED_AT
     )
     assert decision.allowed, case.id
 

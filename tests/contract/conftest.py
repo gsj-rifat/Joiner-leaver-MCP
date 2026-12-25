@@ -76,7 +76,9 @@ def make_approval() -> ApprovalFactory:
         fields: dict[str, Any] = {
             "ticket_status": "Approved",
             "approver_id": APPROVER,
+            "approved_plan_id": approved_plan.plan_id,
             "approved_hash": plan_hash(approved_plan),
+            "form_hash": approved_plan.form_hash,
             "approved_at": APPROVED_AT,
         }
         return ApprovalRecord(**(fields | overrides))

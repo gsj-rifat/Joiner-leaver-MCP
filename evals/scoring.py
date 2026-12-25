@@ -84,7 +84,9 @@ def score_denial(case: EvalCase, engine: PolicyEngine) -> CaseResult:
     record = ApprovalRecord(
         ticket_status=check.ticket_status,
         approver_id=check.approver_id,
+        approved_plan_id=plan.plan_id,
         approved_hash=plan_hash(plan),
+        form_hash=plan.form_hash,
         approved_at=datetime(2026, 12, 10, tzinfo=UTC),
     )
     decision = engine.check_execute(
