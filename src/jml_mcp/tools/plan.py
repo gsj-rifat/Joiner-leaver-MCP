@@ -27,7 +27,7 @@ from jml_mcp.core.logic.leaver_rules import leaver_removals, resolve_leaver
 from jml_mcp.core.logic.person_name import account_upn
 from jml_mcp.core.logic.plan_steps import joiner_steps, leaver_steps
 from jml_mcp.core.logic.step_kinds import ROLLBACK_KIND
-from jml_mcp.core.logic.timing_rules import earliest_start
+from jml_mcp.core.logic.timing_rules import not_before
 from jml_mcp.tools.errors import provider_errors
 from jml_mcp.tools.read import checked_key
 
@@ -59,7 +59,8 @@ async def _ticket_for(planning: Planning, issue_key: str, wanted: RequestType) -
 async def _store(
     planning: Planning, ticket: Ticket, person: Joiner | Leaver, steps: tuple[Step, ...]
 ) -> StoredPlan:
-    """Save the plan, but only if the policy engine finds nothing wrong with it."""
+    """Save the plan, but only if the policy engine finds nothing wrong with it. The same plan
+    again is the one stored before, as long as nobody started it."""
     if isinstance(person, Joiner):
         kind, start, end = RequestType.JOINER, person.start_date, person.end_date
     else:
@@ -79,12 +80,7 @@ async def _store(
     if violations:
         codes = ", ".join(sorted({violation.code.value for violation in violations}))
         raise ToolError(f"the policy rejects this plan: {codes}")
-    return await planning.plans.save(plan)
-
-
-def _not_before(step: Step, plan: Plan, settings: PolicySettings) -> datetime | None:
-    start = earliest_start(step, plan, settings)
-    return start.replace(tzinfo=settings.time_zone) if start else None
+    return await planning.plans.save_or_reuse(plan)
 
 
 def _draft(planning: Planning, stored: StoredPlan, removals: Removals) -> PlanDraft:
@@ -100,7 +96,7 @@ def _draft(planning: Planning, stored: StoredPlan, removals: Removals) -> PlanDr
             DraftStep(
                 **step.model_dump(exclude={"status"}),
                 reversible=step.kind in ROLLBACK_KIND,
-                not_before=_not_before(step, plan, planning.settings),
+                not_before=not_before(step, plan, planning.settings),
             )
             for step in plan.steps
         ),

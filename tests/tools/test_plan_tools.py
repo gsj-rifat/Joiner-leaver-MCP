@@ -129,11 +129,19 @@ async def test_planning_changes_nothing_in_the_directory() -> None:
     assert await planning.directory.get_account(USER) == ACCOUNT
 
 
-async def test_every_call_makes_a_new_plan_with_the_same_hash() -> None:
-    planning = _planning(JOINER)
-    first, second = [(await plan_joiner(planning, "HR-1")).plan for _ in range(2)]
+@pytest.mark.parametrize(("tool", "fields"), [(plan_joiner, JOINER), (plan_leaver, LEAVER)])
+async def test_a_repeated_call_returns_the_same_draft(tool: Tool, fields: dict[str, str]) -> None:
+    planning = _planning(fields)
+    first, second = [(await tool(planning, "HR-1")).plan for _ in range(2)]
+    assert first is not None and first == second
+
+
+async def test_another_form_makes_another_plan_even_with_the_same_steps() -> None:
+    """Naming the account of a leaver nobody shares a name with changes nothing but the form."""
+    first = (await plan_leaver(_planning(LEAVER), "HR-1")).plan
+    second = (await plan_leaver(_planning(LEAVER | {"upn": USER}), "HR-1")).plan
     assert first is not None and second is not None
-    assert first.plan_id != second.plan_id and first.plan_hash == second.plan_hash
+    assert first.steps == second.steps and first.plan_hash != second.plan_hash
 
 
 async def test_text_in_the_ticket_changes_nothing_in_the_plan() -> None:
@@ -145,6 +153,9 @@ async def test_text_in_the_ticket_changes_nothing_in_the_plan() -> None:
 
 class _NoSaving(InMemoryPlanStore):
     async def _insert(self, record: object) -> None:
+        raise AssertionError("nothing may be stored here")
+
+    async def _insert_or_find(self, record: object) -> str:
         raise AssertionError("nothing may be stored here")
 
 

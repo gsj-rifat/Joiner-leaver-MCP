@@ -27,6 +27,12 @@ def earliest_start(step: Step, plan: Plan, settings: PolicySettings) -> datetime
     return max(cutoff, datetime.combine(plan.end_date + hold, time.min))
 
 
+def not_before(step: Step, plan: Plan, settings: PolicySettings) -> datetime | None:
+    """The same moment for people and programs outside the engine, with the company's zone."""
+    start = earliest_start(step, plan, settings)
+    return start.replace(tzinfo=settings.time_zone) if start else None
+
+
 def company_time_text(moment: datetime, zone: ZoneInfo) -> str:
     return f"{moment:%Y-%m-%d %H:%M} ({zone.key})"
 
