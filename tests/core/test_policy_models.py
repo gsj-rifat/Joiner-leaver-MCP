@@ -24,6 +24,8 @@ def test_violation_codes_match_the_design() -> None:
         "APPROVER_NOT_ALLOWED",
         "SELF_APPROVAL",
         "HASH_MISMATCH",
+        "PLAN_MISMATCH",
+        "FORM_CHANGED",
         "UNKNOWN_STEP",
         "INVALID_UPN",
         "GROUP_NOT_ALLOWED",
