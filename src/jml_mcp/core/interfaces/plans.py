@@ -56,9 +56,11 @@ class PlanStore(ABC):
         return record
 
     async def save_or_reuse(self, plan: Plan) -> StoredPlan:
-        """Store a new plan, or return the newest one with the same content nobody has started.
+        """Store a new plan, or return the newest one of its ticket if that has the same content and
+        nobody has started it.
 
-        So a caller that lost the answer, or crashed, gets its plan back and not a second one.
+        So a caller that lost the answer, or crashed, gets its plan back and not a second one. A
+        plan that was replaced by another one never comes back.
         """
         record = _new_record(plan)
         plan_id = await self._insert_or_find(record)
@@ -68,6 +70,10 @@ class PlanStore(ABC):
             if plan_id == plan.plan_id:
                 raise
             return await self.save(plan)  # a damaged record must not block the ticket for good
+
+    async def newest_id(self, issue_key: str) -> str | None:
+        """The id of the plan stored last for this ticket, or None if it has no plan."""
+        return await self._newest_id(issue_key)
 
     async def get(self, plan_id: str) -> StoredPlan:
         """Return the stored plan. Raises `PlanNotFound` or `PlanCorrupted`."""
@@ -97,8 +103,13 @@ class PlanStore(ABC):
 
     @abstractmethod
     async def _insert_or_find(self, record: StoredPlan) -> str:
-        """The id of the newest stored plan with this hash whose steps are all pending. If there is
-        none, add the record as `_insert` does and return its id. All in one atomic step."""
+        """The id of the plan stored last for the same ticket, if it has this hash and all its steps
+        are pending. Otherwise add the record as `_insert` does and return its id. All in one
+        atomic step."""
+
+    @abstractmethod
+    async def _newest_id(self, issue_key: str) -> str | None:
+        """The id of the plan stored last for exactly this ticket, whatever became of it."""
 
     @abstractmethod
     async def _load(self, plan_id: str) -> StoredPlan:

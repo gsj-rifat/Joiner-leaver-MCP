@@ -18,12 +18,21 @@ class InMemoryPlanStore(PlanStore):
         self._records[record.plan.plan_id] = record
 
     async def _insert_or_find(self, record: StoredPlan) -> str:
-        for plan_id, known in reversed(self._records.items()):
+        # None of these calls pauses, so together they are still one step.
+        plan_id = await self._newest_id(record.plan.issue_key)
+        if plan_id is not None:
+            known = self._records[plan_id]
             unstarted = all(step.status is StepStatus.PENDING for step in known.plan.steps)
             if known.plan_hash == record.plan_hash and unstarted:
                 return plan_id
-        await self._insert(record)  # it never pauses, so this is still one step
+        await self._insert(record)
         return record.plan.plan_id
+
+    async def _newest_id(self, issue_key: str) -> str | None:
+        for plan_id, known in reversed(self._records.items()):
+            if known.plan.issue_key == issue_key:
+                return plan_id
+        return None
 
     async def _load(self, plan_id: str) -> StoredPlan:
         try:

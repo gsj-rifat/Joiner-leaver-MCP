@@ -16,9 +16,11 @@ from jml_mcp.core.interfaces.plans import (
 )
 
 _MOVE = "UPDATE steps SET status = ? WHERE plan_id = ? AND step_id = ? AND status = ?"
-_FIND_UNSTARTED = """SELECT plan_id FROM plans WHERE plan_hash = ? AND NOT EXISTS
- (SELECT 1 FROM steps WHERE steps.plan_id = plans.plan_id AND steps.status <> ?)
- ORDER BY plans.rowid DESC LIMIT 1"""
+# CASE, because a damaged row that is no JSON would otherwise fail the whole search.
+_FIND_NEWEST = """SELECT plan_id, plan_hash FROM plans
+ WHERE CASE WHEN json_valid(content) THEN json_extract(content, '$.issue_key') END = ?
+ ORDER BY rowid DESC LIMIT 1"""
+_FIND_STARTED = "SELECT 1 FROM steps WHERE plan_id = ? AND status <> ? LIMIT 1"
 _FIND_STEP = "SELECT 1 FROM steps WHERE plan_id = ? AND step_id = ?"
 
 
@@ -41,12 +43,20 @@ class SqlitePlanStore(PlanStore):
 
     async def _insert_or_find(self, record: StoredPlan) -> str:
         def work(connection: sqlite3.Connection) -> str:
-            wanted = (record.plan_hash, StepStatus.PENDING.value)
-            found = connection.execute(_FIND_UNSTARTED, wanted).fetchone()
-            if found is not None:
-                return str(found[0])
+            newest = connection.execute(_FIND_NEWEST, (record.plan.issue_key,)).fetchone()
+            if newest is not None and newest[1] == record.plan_hash:
+                started = (newest[0], StepStatus.PENDING.value)
+                if connection.execute(_FIND_STARTED, started).fetchone() is None:
+                    return str(newest[0])
             _write(connection, record)
             return record.plan.plan_id
+
+        return await self._run(work)
+
+    async def _newest_id(self, issue_key: str) -> str | None:
+        def work(connection: sqlite3.Connection) -> str | None:
+            newest = connection.execute(_FIND_NEWEST, (issue_key,)).fetchone()
+            return None if newest is None else str(newest[0])
 
         return await self._run(work)
 
