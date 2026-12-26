@@ -57,9 +57,9 @@ Save `plan.plan_id` for all remaining calls. **Both planning tools** return `iss
   and `not_before` (null if there is no time restriction). `questions` is empty.
 - `plan: null` with `questions` containing `code` and `text`. Ask the requester. Nothing was stored.
 
-The opposite request type is a tool error. Do not infer missing fields from prose. Each successful
-planning call creates a new ID, even for identical content. Reuse a returned ID instead of replanning
-on every poll. Neither tool posts a comment or changes the directory.
+The opposite request type is a tool error. Do not infer missing fields from prose. Repeating a
+planning call returns the same plan and ID until one of its steps has started or the content changes.
+A changed request form always gives a new plan. Neither tool posts a comment or changes the directory.
 
 ## `post_plan`
 
@@ -67,8 +67,9 @@ Arguments: `{"plan_id":"<plan_id>"}`
 
 After comparing the draft with the ticket, post the server-rendered plan to the simulated ticket.
 Returns `issue_key`, `plan_id`, `plan_hash` and `already_posted` (false on first post, true if still
-the latest). Posting an older plan again can replace which plan is up for approval. An already
-approved ticket refuses a post. Dry run does not suppress this demo comment.
+the latest, also after the approval). Posting an older plan again can replace which plan is up for
+approval. An approved ticket refuses any other plan. If the request form changed since the plan was
+made, the post is an error: plan again. Dry run does not suppress this demo comment.
 
 ## `check_approval`
 
@@ -76,7 +77,7 @@ Arguments: `{"plan_id":"<plan_id>"}`
 
 Read-only. Returns `issue_key`, `plan_id`, `approved`, `reasons`, `approver_id` and `approved_at`.
 Expect `approved: false` and `reasons[0].code: "NOT_APPROVED"` on the demo. A negative answer is
-not a transport error. Wait for a person. Even a positive answer does not mean a step is due.
+not a transport error. Wait for a person. `FORM_CHANGED` needs a new plan and a new approval. Even a positive answer does not mean a step is due.
 
 ## `execute_step`
 
@@ -85,7 +86,7 @@ Arguments: `{"plan_id":"<plan_id>","step_id":"s1"}`
 **Negative test on the unapproved fake only:** expect a tool error containing `NOT_APPROVED`. The
 refusal is logged and the step remains pending. In normal use, stop if approval is missing.
 
-For an approved step, the server rechecks the ticket, plan content, dependencies, timing and policy.
+For an approved step, the server rechecks the ticket and its form, plan content, dependencies, timing and policy.
 Success returns `issue_key`, `plan_id`, `step_id`, `kind`, `status`, `outcome` and `mode`. A dry-run
 `simulated` status never means a real change. With `DRY_RUN=false` only the fakes change today.
 An already completed step returns `already_done` after the checks. For a lost response or a running
@@ -95,8 +96,9 @@ step, read the audit before deciding whether to retry. Never retry a blocked acc
 
 Arguments: `{"plan_id":"<plan_id>"}`
 
-Read-only. Returns `plan_id`, `issue_key`, `steps` (`id`, `kind`, `status`) and `events` in append
-order. After the negative test, expect `s1` still `pending` and a `denied` event with reason
+Read-only. Returns `plan_id`, `issue_key`, `server_time`, `steps` (`id`, `kind`, `status`,
+`depends_on`, `not_before`) and `events` in append order. To plan the next look, compare `not_before`
+with `server_time`. Null means that no time holds the step back. The server still decides each step. After the negative test, expect `s1` still `pending` and a `denied` event with reason
 `NOT_APPROVED`. Polling does not reserve a step. Missing or damaged records are errors, not a
 successful empty history.
 

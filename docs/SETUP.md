@@ -89,6 +89,8 @@ For local scoring, optional paid runs and the held-out split, see [Evaluation](E
 | Database damaged, wrong schema or unknown version | Stop and preserve the file. Follow [restore steps](OPERATIONS.md#back-up-and-restore-sqlite). |
 | `plan not found` after restart | Check the exact ID and absolute database path. In-memory plans do not survive a restart. |
 | `NOT_APPROVED` after restart | The demo ticket system is in memory even with SQLite. A stored plan is not an approval. |
+| `FORM_CHANGED` | The request form was edited after planning. Follow [these steps](OPERATIONS.md#the-request-form-changed-after-the-approval). |
+| A plan from an older version cannot be read | Plans saved before ADR-022 have no form hash. Plan the ticket again. |
 | `TOO_EARLY` | Check `not_before` against Berlin time. Nothing runs automatically when that time arrives. |
 | Missing Gemini configuration | Use the offline oracle for verification. Only the optional model run needs credentials. |
 

@@ -38,7 +38,7 @@ approval response to resume execution. The server checks each step again.
 
 | Step status | What to do |
 |---|---|
-| `pending` | Check approval, dependencies and the draft's `not_before`. A refusal need not change status. |
+| `pending` | Check approval, `depends_on` and `not_before` in the audit answer. A refusal need not change status. |
 | `running` | Wait and read the audit again. A disconnected caller does not cancel execution. Do not start another copy. |
 | `failed` | Inspect the error and establish whether the change landed. Retry the same step only after resolving the cause. |
 | `blocked` | Stop. A person must verify the account and plan again. Never give an existing account the new user's access. |
@@ -46,9 +46,20 @@ approval response to resume execution. The server checks each step again.
 | `done` | Do not repeat the change. Inspect the result to distinguish `applied` from `already_done`. |
 
 `rolled_back` is reserved in the model. There is no rollback tool. A failed step need not hold up
-independent steps. A dependent step must wait. For `TOO_EARLY`, use the original draft's time and
+independent steps. A dependent step must wait. For `TOO_EARLY`, use `not_before` from `get_audit` and
 the [timing rules](ARCHITECTURE.md#timing). The ticket must stay approved through the last step.
 The server does not wake itself at the cutoff or after the licence hold.
+
+### The request form changed after the approval
+
+Every step is refused with `FORM_CHANGED`, also in the middle of a plan. Nothing already done is undone.
+
+1. Compare the form with the posted plan. If the change was a mistake, restore the form. The approval counts again.
+2. Otherwise a person moves the ticket back from Approved. Plan again, post the new plan and get a new approval.
+3. **If a leaver's last day moved earlier, act at once.** Access stays until the new plan is approved and run.
+4. If a joiner's account was already created, planning asks about the existing account. A person has to settle it.
+
+Only form fields are compared. A changed description or comment does not stop a plan.
 
 ### Lost response or process crash
 
@@ -58,6 +69,8 @@ The server does not wake itself at the cutoff or after the licence hold.
 - On opening the SQLite file, the server changes leftover `running` steps to `failed` and appends
   `INTERRUPTED` in the same transaction. It does **not** rerun them. The file lock excludes another
   local worker, but cannot establish what a remote service did before the response was lost.
+- Repeating a planning or posting call after a lost answer is safe. It returns the same plan until a step has
+  started, and adds no second comment for the newest plan.
 - A repeated group addition can return `already_done`. Account creation that finds an existing
   account blocks the plan, even if the earlier attempt created it. Session revocation can run again.
   Do not treat an idempotency key in the log as an exactly-once guarantee.
