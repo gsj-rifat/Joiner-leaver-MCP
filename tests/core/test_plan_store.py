@@ -24,6 +24,9 @@ class _Fixed(PlanStore):
     async def _insert_or_find(self, record: StoredPlan) -> str:
         raise AssertionError("not used")
 
+    async def _newest_id(self, issue_key: str) -> str | None:
+        raise AssertionError("not used")
+
     async def _load(self, plan_id: str) -> StoredPlan:
         return self._record
 

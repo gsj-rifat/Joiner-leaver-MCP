@@ -119,7 +119,6 @@ async def test_other_content_is_another_plan(store: PlanStore, make_plan: PlanFa
     await store.save_or_reuse(make_plan())
     other = await store.save_or_reuse(make_plan(plan_id="plan-2", form_hash="form-2"))
     assert other.plan.plan_id == "plan-2"
-    assert (await store.save_or_reuse(make_plan(plan_id="plan-3"))).plan.plan_id == "plan-1"
 
 
 @pytest.mark.parametrize("result", [None, *RESULTS])
