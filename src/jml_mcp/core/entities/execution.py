@@ -1,6 +1,8 @@
 # Copyright 2026 Golam Sarowar Jahan Rifat
 # SPDX-License-Identifier: Apache-2.0
 
+from datetime import datetime
+
 from .audit import AuditEvent
 from .base import FrozenModel
 from .directory import ChangeOutcome
@@ -21,15 +23,23 @@ class StepRun(FrozenModel):
 
 
 class StepState(FrozenModel):
+    """Where a step stands and what it waits for. `not_before` is None if no time holds it back."""
+
     id: str
     kind: StepKind
     status: StepStatus
+    depends_on: tuple[str, ...]
+    not_before: datetime | None
 
 
 class PlanHistory(FrozenModel):
-    """Where a plan stands, and every event of its execution in the order it was written."""
+    """Where a plan stands, and every event of its execution in the order it was written.
+
+    Compare `not_before` with `server_time`, the clock that decides, not with a clock of your own.
+    """
 
     plan_id: str
     issue_key: str
+    server_time: datetime
     steps: tuple[StepState, ...]
     events: tuple[AuditEvent, ...]

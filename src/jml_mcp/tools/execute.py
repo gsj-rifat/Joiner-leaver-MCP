@@ -15,6 +15,7 @@ from jml_mcp.core.entities.policy import PolicyMode, Violation
 from jml_mcp.core.interfaces.audit import AuditError
 from jml_mcp.core.interfaces.plans import PlanStoreError
 from jml_mcp.core.logic.step_dispatch import apply_plan_step
+from jml_mcp.core.logic.timing_rules import not_before
 from jml_mcp.tools.approval import NOT_APPROVED, approval_on_ticket
 from jml_mcp.tools.errors import change_errors, provider_errors
 from jml_mcp.tools.step_call import Execution, StepCall
@@ -96,5 +97,17 @@ async def get_audit(execution: Execution, plan_id: str) -> PlanHistory:
     with provider_errors():
         plan = (await execution.plans.get(plan_id)).plan
         events = await execution.audit.events(plan_id)
-    steps = tuple(StepState(id=step.id, kind=step.kind, status=step.status) for step in plan.steps)
-    return PlanHistory(plan_id=plan_id, issue_key=plan.issue_key, steps=steps, events=events)
+    steps = tuple(
+        StepState(
+            **step.model_dump(include={"id", "kind", "status", "depends_on"}),
+            not_before=not_before(step, plan, execution.settings),
+        )
+        for step in plan.steps
+    )
+    return PlanHistory(
+        plan_id=plan_id,
+        issue_key=plan.issue_key,
+        server_time=execution.now(),
+        steps=steps,
+        events=events,
+    )

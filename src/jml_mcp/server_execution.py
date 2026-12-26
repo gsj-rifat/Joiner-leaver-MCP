@@ -38,6 +38,8 @@ def add_execution_tools(mcp: FastMCP, execution: Execution) -> None:
     async def get_audit_tool(plan_id: str) -> PlanHistory:
         """Show the status of every step of a plan, and every run or refusal in order.
 
-        Use it to see what is left to do, and to report what really happened.
+        Use it to see what is left to do, and to report what really happened. A step can run once
+        the steps in `depends_on` are done and `server_time` has reached `not_before`. Run the
+        steps that are ready before you wait for the others.
         """
         return await get_audit(execution, plan_id)
