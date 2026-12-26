@@ -56,11 +56,13 @@ async def post_plan(approvals: Approvals, plan_id: str) -> PostedPlan:
         stored = await approvals.plans.get(plan_id)
         issue_key = stored.plan.issue_key
         ticket = await approvals.tickets.get_ticket(issue_key)
-        if ticket.status == approvals.settings.approved_status:
-            raise ToolError("the ticket is already approved, so it takes no new plan")
+        if form_hash(ticket.fields) != stored.plan.form_hash:
+            raise ToolError("the request form changed since this plan was made, plan again")
         shown = newest_post((await approvals.tickets.get_trail(issue_key)).plan_posts)
         already = shown is not None and shown.plan_id == plan_id
         if not already:
+            if ticket.status == approvals.settings.approved_status:
+                raise ToolError("the ticket is already approved, so it takes no new plan")
             kept_back = await _kept_back(approvals, stored.plan)
             text = render_plan(stored, kept_back, approvals.settings)
             await approvals.tickets.post_plan(stored, text)
