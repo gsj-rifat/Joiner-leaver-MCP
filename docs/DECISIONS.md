@@ -222,6 +222,20 @@ See [HOME.md](HOME.md) for the overview.
   - SQLite advises against files on network drives. A hosted server probably needs Postgres, as one more implementation that passes the same contract tests. Releasing interrupted steps at the start is only right as long as there is one server.
 - **Before real writes:** The server has to refuse to start with `DRY_RUN=false` against Entra and no `DATABASE_PATH`. This comes with the Graph adapter. Before real people's data: a rule for how long plans are kept.
 
+## ADR-022: An approval covers one plan made from the form as it is now, and a repeated call stores nothing twice
+
+- **Decision:** An approval has to fit three things: the ID of the posted plan, its content hash and the request form on the ticket. `Plan.form_hash` is a SHA-256 of the whole form and part of the plan hash. The policy engine compares all three for every step and in `check_approval` (`PLAN_MISMATCH`, `HASH_MISMATCH`, `FORM_CHANGED`). `post_plan` refuses a plan made from an older form.
+- **Context:** Trying it in live mode on the fakes showed two gaps. A leaver's last day was moved from January to December after the approval, and the server still disabled the account in June. And planning twice gave two plans with one hash, so an approval also covered the plan nobody had posted. The planned agent will pause for days and repeat calls after a crash, which makes both likely.
+- **Repeated calls:** A plan tool returns the newest stored plan with the same content if none of its steps was started. Looking and saving are one atomic step. Once a step has started, planning gives a new plan, because the old one has a history. Posting the plan that is already the newest on the ticket is a repeat, also after the approval.
+- **Waiting:** `get_audit` returns `depends_on` and `not_before` for each step and the server's own time. A caller can schedule its next look without reading an error text. The engine still decides.
+- **Alternatives:** Let the agent compare the form (the server does not trust the agent); compare only the dates (a changed name or role matters as much); derive the plan ID from the hash (a blocked plan would come back forever); a caller-supplied idempotency key (one more input to trust, and it is lost in the same crash).
+- **Consequences:**
+  - Any change to the form stops the plan, also a harmless one. Restoring the form makes the approval count again. If a leaver's day moves **earlier**, access stays until a person approves a new plan. Refusing is the rule here, so somebody has to notice.
+  - Only form fields count. A change to the summary, the description or a comment is not noticed.
+  - The golden hash vector was recomputed. Plans saved before this change have no form hash and are refused as unreadable. Plan the ticket again.
+  - Two callers posting at the same moment can still leave two comments. A step cannot run twice that way.
+  - Extends ADR-012 and ADR-016. The Rust engine has to pass the new contract cases.
+
 ## Open decisions
 
 - Hosted database for plans, audit and checkpoints. Locally it is SQLite (ADR-021), which does not fit a network drive or more than one server.

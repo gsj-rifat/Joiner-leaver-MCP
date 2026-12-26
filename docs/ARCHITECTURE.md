@@ -58,8 +58,9 @@ approver's review. `post_questions` and `post_result` are proposed, not register
   Inspect actual persisted state, including intermediate outputs, for personal data. Keep external
   tracing disabled. Neither persistence nor tracing controls have been tested for the agent yet.
 - Test a crash before and after each side effect, including a lost reply before checkpointing.
-  A replay must reconcile with the server before planning or commenting again. Planning currently
-  creates a fresh ID each time. Do not assume a checkpoint makes calls exactly once.
+  A replay must reconcile with the server before planning or commenting again. The server already
+  returns the same unstarted plan and refuses a changed form (ADR-022). Do not assume a checkpoint
+  makes calls exactly once.
 
 ## Plan step
 
@@ -105,7 +106,7 @@ event before dispatch. A repeated finished step can return without dispatch or a
 ```mermaid
 flowchart TD
     In["Execute request<br/>plan, step id, approval, requester"] --> A["1. Approval state<br/>NOT_APPROVED<br/>APPROVER_NOT_ALLOWED<br/>SELF_APPROVAL"]
-    A --> B["2. Plan integrity<br/>HASH_MISMATCH<br/>UNKNOWN_STEP"]
+    A --> B["2. Plan integrity<br/>PLAN_MISMATCH<br/>HASH_MISMATCH<br/>FORM_CHANGED<br/>UNKNOWN_STEP"]
     B --> C["3. Step safety<br/>KIND_NOT_IN_PLAN_TYPE<br/>INVALID_UPN<br/>GROUP_NOT_ALLOWED<br/>DEPENDENCY_NOT_DONE<br/>TOO_EARLY"]
     C -->|all pass| OK["Allowed<br/>dry-run or live mode"]
     C -->|any check failed| NO["Denied<br/>returns all violations"]
@@ -121,15 +122,15 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 |---|---|
 | `Request` | `issue_key`, `type` (joiner, leaver), `person_name`, `upn`, `role`, `manager_upn`, `start_date`, `end_date`, `requester_id`, `raw_text` |
 | `Step` | `id`, `kind`, `target`, `params` (a read-only copy, so a step cannot change after it was hashed), `depends_on`, `status` (pending, running, done, simulated, failed, blocked, rolled_back) |
-| `Plan` | `plan_id`, `issue_key`, `type`, `role`, `start_date` (required for a joiner), `end_date` (the last working day, required for a leaver), `steps`, `created_at`. `role` is set by the server from the ticket or directory, never by the agent, and it is part of the hash. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
+| `Plan` | `plan_id`, `issue_key`, `type`, `role`, `start_date` (required for a joiner), `end_date` (the last working day, required for a leaver), `form_hash` (the request form it was made from), `steps`, `created_at`. `role` is set by the server from the ticket or directory, never by the agent, and it is part of the hash. Rejects duplicate step ids, self dependencies, unknown dependencies and dependency cycles |
 | `Ticket` | `issue_key`, `summary`, `description`, `status`, `reporter_id`, `created`, `fields` |
 | `TicketFields` | `request_type`, `person_name`, `role`, `start_date`, `end_date`, `upn`. What the requester filled in, all optional. Blank text is `None`, other text is kept exactly as typed. Untrusted: the plan rules check it (ADR-013) |
 | `StoredPlan` | `plan`, `plan_hash`. The hash is computed by the store when the plan is saved, never supplied by a caller |
 | `TicketTrail` | `status_changes` (`at`, `author_id`, `to_status`), `plan_posts` (`at`, `plan_id`, `plan_hash`). What decides about an approval, read from the ticket |
-| `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_hash`, `approved_at`. Read by the server from the Jira changelog, never supplied by the agent |
+| `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_plan_id`, `approved_hash`, `form_hash` (the form as it is now), `approved_at`. Read by the server from the ticket, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, done, error), `reason` (codes only), `details` (kind, mode, approver id, idempotency key, result). No names and no ticket text |
 | `StepRun` | `issue_key`, `plan_id`, `step_id`, `kind`, `status`, `outcome` (applied, already_done, simulated), `mode`. The answer of `execute_step` |
-| `PlanHistory` | `plan_id`, `issue_key`, `steps` (`id`, `kind`, `status`), `events`. The answer of `get_audit` |
+| `PlanHistory` | `plan_id`, `issue_key`, `server_time`, `steps` (`id`, `kind`, `status`, `depends_on`, `not_before`), `events`. The answer of `get_audit` |
 | `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `hold_period_days`, `time_zone` and `leaver_cutoff` (all three required), `dry_run` (default true), `approved_status` (default "Approved") |
 | `Passage` | `citation` (`topic#anchor`, the same in both languages), `file`, `language`, `title`, `heading`, `text`. One whole runbook section |
 | `PolicyDecision` | `mode` (dry_run, live), `violations`. `allowed` is derived: true only when there are no violations |
@@ -144,7 +145,9 @@ A step target is a UPN for every kind except `create_subtask`, where it is the p
 | `NOT_APPROVED` | Ticket status is not the approved status (exact match) |
 | `APPROVER_NOT_ALLOWED` | Approver id is not in `allowed_approvers` (exact match) |
 | `SELF_APPROVAL` | Approver and requester are the same, ignoring case and surrounding whitespace |
+| `PLAN_MISMATCH` | The approval is for a plan with another ID |
 | `HASH_MISMATCH` | The approved hash differs from the hash recomputed from the plan |
+| `FORM_CHANGED` | The request form on the ticket is not the one the plan was made from |
 | `UNKNOWN_STEP` | The step id is not in the plan |
 | `INVALID_UPN` | A user target is not `local@<upn_domain>` (ASCII only, no whitespace) |
 | `GROUP_NOT_ALLOWED` | The group is missing or not in `group_allowlist` (exact match) |
@@ -196,7 +199,7 @@ implementation has to compare. `time_zone`, `leaver_cutoff` and `hold_period_day
 ### Plan hash
 
 SHA-256, as lowercase hex, of the canonical JSON of the plan content: sorted keys, separators `,` and `:` without
-spaces, UTF-8 without `\u` escapes. Included: `issue_key`, `type`, `role`, `start_date`, `end_date` (dates as ISO text, each `null` when there is none) and the ordered `steps` with `depends_on`, `id`,
+spaces, UTF-8 without `\u` escapes. Included: `issue_key`, `type`, `role`, `start_date`, `end_date` (dates as ISO text, each `null` when there is none), `form_hash` and the ordered `steps` with `depends_on`, `id`,
 `kind`, `params`, `target`. Left out: `plan_id`, `created_at` and each step's `status`.
 A literal plan with its exact canonical text and expected hash is pinned in `tests/core/logic/test_plan_hash.py`.
 The Rust engine must reproduce it byte for byte.
@@ -357,7 +360,7 @@ directory reader, never a writer. Each call does the following:
 3. Build the steps (`core/logic/plan_steps.py`), from the row of the role for a joiner and from what the account holds
    for a leaver.
 4. Run `validate_plan`. A plan with a violation is an error that names the codes. It is neither stored nor shown.
-5. Save the plan and answer with it.
+5. Save the plan and answer with it. If the newest stored plan with the same content was never started, answer with that one.
 
 The answer is a `PlanAnswer`: either `plan` or `questions`, never both. `plan` shows the stored steps with their
 reversibility, the plan id and hash, the dates of the form, and `not_removed_groups` and `not_removed_licenses`. The
@@ -369,7 +372,7 @@ the first moment it may run (see Timing).
 | Joiner | Create the account, then location and groups. The licence waits for the location. The hardware sub-task waits for nothing |
 | Leaver | Disable the account, then sessions, groups and licences. A session revoked before that could be opened again. The device return is left out only when the stated role is known to have no hardware |
 
-Every successful draft gets a new ID. Identical plan content produces the same hash. `tests/evals/test_plan_tools.py` runs
+A repeated call returns the same draft and ID until a step of it has started (ADR-022). `tests/evals/test_plan_tools.py` runs
 both tools on every eval ticket and compares the steps with the gold plans, which are derived by separate code.
 
 ## Approval
@@ -379,11 +382,12 @@ of it from the agent (ADR-016).
 
 1. `post_plan` puts the plan on its ticket as a comment. `core/logic/plan_text.py` builds the text from the stored plan:
    every step with its value and first day, the role, the dates, what policy keeps back, the hash, and a dry-run notice.
-   Posting the newest plan again adds nothing. A ticket that is already approved takes no new plan.
+   Posting the newest plan again adds nothing. A ticket that is already approved takes no other plan.
+   A plan made from an older request form cannot be posted.
 2. A person moves the ticket. No tool and no interface can do that.
 3. `check_approval` reads the trail. `read_approval` (`core/logic/approval_reader.py`) finds the approval, and the policy
-   engine judges it: allowed approver, not the requester, hash of the stored plan. The hash covers
-   content, not the generated ID. A second plan with identical hashed content also matches.
+   engine judges it: allowed approver, not the requester, and the ID, content and request form of the
+   stored plan. A second plan with identical content is not covered (ADR-022).
 
 `read_approval` finds an approval only when all of this holds. Anything unclear is no approval:
 
@@ -398,12 +402,15 @@ interface, so with the running server a plan can be posted and checked but not a
 
 ## Plan store
 
-`core/interfaces/plans.py` defines `PlanStore`: `save(plan)` and `get(plan_id)`, both returning a `StoredPlan`. As with
-the ticket provider, the public methods are concrete and an implementation only provides `_insert`, `_load` and `_move_step`:
+`core/interfaces/plans.py` defines `PlanStore`: `save(plan)`, `save_or_reuse(plan)` and `get(plan_id)`, all returning a `StoredPlan`. As with
+the ticket provider, the public methods are concrete and an implementation only provides `_insert`,
+`_insert_or_find`, `_load` and `_move_step`:
 
 - `save` computes the hash itself. It refuses a plan with a step that is not `pending` (`PlanNotNew`), because the hash
   leaves the status out and a false `done` would unlock the steps that depend on it.
 - A stored plan is never replaced. A second save with the same id raises `PlanExists`, even with the same content.
+- `save_or_reuse` is what the plan tools call. It returns the newest plan with the same hash whose steps are all `pending`,
+  or saves the new one, in one atomic step. A damaged record is skipped, so it cannot block its ticket.
 - `claim_step(plan_id, step_id, seen)` reserves a step for one call, in one atomic change to `running`. It raises
   `StepNotFree` if the step runs, ran, is blocked, or no longer has the status the caller saw.
 - `finish_step(plan_id, step_id, result)` records how a reserved step ended: `done`, `simulated`, `failed` or `blocked`.
@@ -443,7 +450,8 @@ Step 4 runs in a task of its own, so a caller that disconnects cannot leave a st
 | `SubtaskWriter`, `SubtaskReader` | `core/interfaces/subtasks.py` | One sub-task per ticket and topic. `InMemorySubtasks` is the fake, `DryRunSubtasks` holds only a reader |
 | `build_execution` | `infrastructure/container.py` | The only place that hands out writers |
 
-Tests: `tests/tools/test_execute_step.py`, `test_execute_failures.py` and `test_get_audit.py`,
+Tests: `tests/tools/test_execute_step.py`, `test_execute_failures.py`, `test_get_audit.py` and
+`test_replay_and_changed_form.py`,
 `tests/infrastructure/test_container_execution.py` (as wired, in both modes), and `tests/evals/test_execute_tools.py`,
 which replays every wrong approval of the eval set and checks that no writer is ever asked for.
 

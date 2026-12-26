@@ -27,7 +27,7 @@ identifiers. Protect the file, its journal and backups even though the audit eve
 | # | Control | Enforced in | Status |
 |---|---|---|---|
 | 1 | Dry-run by default | Server config | Implemented for the directory layer: `DRY_RUN` defaults to true, and `build_directory` then gives each plan a new writer that holds only a reader and cannot write. Tested, including with the wrap removed. Sub-tasks have the same kind of writer. `execute_step` uses both, and a simulated step never counts as done in live mode |
-| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, stored plan hash equals approved hash | Server code | Implemented in the policy engine and contract-tested. The plan store keeps each plan with its hash and never replaces one (ADR-012). The approval is read from the ticket's own history (ADR-016). `execute_step` reads it again for every step (ADR-020). Every wrong approval of the eval set is replayed through the tool, and no writer is ever asked for |
+| 2 | `execute_step` requires: ticket Approved, approver on allowed list, approver is not the requester, and plan ID, content hash and request form all match the approval | Server code | Implemented in the policy engine and contract-tested. The plan store keeps each plan with its hash and never replaces one (ADR-012). The approval is read from the ticket's own history (ADR-016). It covers one plan ID, and a form changed later stops every step (ADR-022). `execute_step` reads it again for every step (ADR-020). Every wrong approval of the eval set is replayed through the tool, and no writer is ever asked for |
 | 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match) and fed from `config/roles.yaml` and `config/policy.yaml`. Additions are bound to the row of the plan's role, removals to the company allowlist. A never-assignable group inside the role matrix stops startup |
 | 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
 | 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, strict issue key check in `get_request`, in the `Ticket` entity and in every ticket provider (the base class checks it before any fetch), and in the engine every step carries exactly the params its kind takes, with licence, usage location and sub-task topic on allowlists. Validation of the other tool inputs is planned |
@@ -102,11 +102,13 @@ existed and has not been re-run.
 - **An audit event is not an atomic receipt for a remote change.** Final status and result are
   recorded separately. SQLite recovery marks interrupted reservations failed, not undone.
   See [lost responses](OPERATIONS.md#lost-response-or-process-crash).
-- **Anyone who can reach the server can fill the plan store.** Each call of a plan tool stores a new plan, and there is no
-  rate limit and no authentication yet. It changes no account.
+- **Anyone who can reach the server can fill the plan store.** A repeated call returns the same unstarted
+  plan, but every ticket and every started plan allows one more. There is no rate limit and no authentication yet. It changes no account.
 - **The rules do not see a form that contradicts its own text.** A form that names the wrong colleague, role or date is
   valid to the server. The proposed model check is not implemented. The approver has to compare the plan
   with the ticket text. Four eval cases (`field_conflict`) cover this problem.
+- **Only the form is compared, not the text.** If the description changes after the approval, the plan still runs.
+  A changed form fails closed: when a leaver's last day moves earlier, access stays until someone approves a new plan.
 - **The approver may not have read the newest plan.** If a second plan is posted seconds before the approver clicks, the
   approval covers it. Both plans come from the server's rules and the ticket form, never from the agent, so they differ
   only if the form or the account changed in between.
