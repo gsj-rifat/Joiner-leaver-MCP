@@ -10,11 +10,13 @@ import pytest
 from fastmcp.exceptions import ToolError
 
 from jml_mcp.core.entities.plan import StepStatus
+from jml_mcp.core.entities.policy import PolicyMode
 from jml_mcp.core.entities.ticket import TicketFields
 from jml_mcp.tools.approval import check_approval, post_plan
 from jml_mcp.tools.execute import execute_step, get_audit
 
 from ..execution_desk import BOSS, JOINER, LEAVER, ExecutionDesk
+from ..factories import USER
 from ..planning import make_approvals
 
 CUTOFF = datetime(2027, 1, 31, 17, 0, tzinfo=UTC)  # 18:00 in Berlin
@@ -127,6 +129,67 @@ async def test_a_new_plan_and_approval_settle_a_changed_form() -> None:
     await desk.run("s1")
     with pytest.raises(ToolError, match="HASH_MISMATCH"):
         await execute_step(desk.execution, old, "s2")
+
+
+async def _two_plans(*, post_first: bool) -> tuple[ExecutionDesk, str]:
+    """The account got a group between the two plans, so only the newer one removes it."""
+    desk = ExecutionDesk(LEAVER)
+    await desk.directory.remove_group(USER, "GRP-Sales")
+    await desk.plan()
+    older = desk.plan_id
+    approvals = make_approvals(desk.planning, desk.tickets)
+    if post_first:
+        await post_plan(approvals, older)
+    await desk.directory.add_group(USER, "GRP-Sales")
+    await desk.post()
+    assert desk.plan_id != older
+    return desk, older
+
+
+@pytest.mark.parametrize("post_first", [True, False])
+async def test_a_late_repeat_cannot_put_an_older_plan_up_for_approval(post_first: bool) -> None:
+    desk, older = await _two_plans(post_first=post_first)
+    comments = desk.tickets.plan_texts("HR-1")
+    with pytest.raises(ToolError, match=r"^PLAN_SUPERSEDED: "):
+        await post_plan(make_approvals(desk.planning, desk.tickets), older)
+    assert desk.tickets.plan_texts("HR-1") == comments
+    desk.tickets.set_status("HR-1", "Approved", BOSS)
+    await desk.run("s1")  # the approval is for the newer plan
+
+
+async def test_the_plan_on_the_ticket_can_be_repeated_while_a_newer_draft_exists() -> None:
+    """Nothing is posted, so nothing is replaced. The newer draft was never shown to anybody."""
+    desk = await ExecutionDesk(LEAVER).post()
+    shown = desk.plan_id
+    await desk.directory.remove_group(USER, "GRP-Sales")
+    await desk.plan()
+    assert desk.plan_id != shown
+    approvals = make_approvals(desk.planning, desk.tickets)
+    assert (await post_plan(approvals, shown)).already_posted
+
+
+async def test_a_form_that_is_changed_and_restored_does_not_get_the_ticket_stuck() -> None:
+    desk = await ExecutionDesk(LEAVER).post()
+    first = desk.plan_id
+    _change_form(desk, LEAVER | {"end_date": "2027-03-31"})
+    await desk.post()
+    _change_form(desk, LEAVER)
+    await desk.approved()
+    assert desk.plan_id != first
+    await desk.run("s1")
+
+
+async def test_the_history_says_whether_a_simulated_step_counts() -> None:
+    """In live mode a simulated step is still to be done, so the caller has to know the mode."""
+    desk = await ExecutionDesk(JOINER, dry_run=True).approved()
+    await desk.run("s1", "s2")
+    assert (await get_audit(desk.execution, desk.plan_id)).mode is PolicyMode.DRY_RUN
+    desk.go_live()
+    history = await get_audit(desk.execution, desk.plan_id)
+    assert history.mode is PolicyMode.LIVE
+    assert history.steps[0].status is StepStatus.SIMULATED
+    with pytest.raises(ToolError, match="DEPENDENCY_NOT_DONE"):
+        await desk.run("s2")
 
 
 async def test_the_history_says_when_each_step_may_run() -> None:

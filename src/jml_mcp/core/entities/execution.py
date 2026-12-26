@@ -36,10 +36,12 @@ class PlanHistory(FrozenModel):
     """Where a plan stands, and every event of its execution in the order it was written.
 
     Compare `not_before` with `server_time`, the clock that decides, not with a clock of your own.
+    `mode` is the server's mode now. A `simulated` step counts as done in dry run only.
     """
 
     plan_id: str
     issue_key: str
+    mode: PolicyMode
     server_time: datetime
     steps: tuple[StepState, ...]
     events: tuple[AuditEvent, ...]

@@ -107,6 +107,7 @@ async def get_audit(execution: Execution, plan_id: str) -> PlanHistory:
     return PlanHistory(
         plan_id=plan_id,
         issue_key=plan.issue_key,
+        mode=execution.mode,
         server_time=execution.now(),
         steps=steps,
         events=events,
