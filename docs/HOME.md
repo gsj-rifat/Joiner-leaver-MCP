@@ -41,8 +41,8 @@ Password resets, general ticket triage, a separate approval UI and multi-tenant 
 ## Safety in short
 
 - Dry run is the default. It still stores plans and audit events and can post simulated ticket comments.
-- A write step runs only if the ticket is Approved, the approver is allowed and is not the requester, and the stored plan
-  hash equals the approved hash.
+- A write step runs only if the ticket is Approved, the approver is allowed and is not the requester, and the approval
+  matches the plan's ID, its content and the current request form.
 - Groups come from an allowlist. Admin roles are never assignable. Users are never hard-deleted.
 - Ticket text is treated as data, never as instructions. The server does not trust the agent.
 
@@ -78,6 +78,7 @@ After editing searchable runbooks, [remeasure retrieval](EVALUATION.md#runbook-s
 
 ## Recent changes
 
+- Approvals now cover one plan and the current request form. Repeated planning is safe (ADR-022).
 - Added runnable tool examples, local recovery steps and an evaluation guide.
 - Added optional SQLite persistence and recovery of interrupted steps (ADR-021).
 - Added one-step execution, audit history and the leaver cutoff (ADR-018 and ADR-020).

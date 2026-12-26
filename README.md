@@ -21,7 +21,7 @@ A client can request a plan, but the server checks human approval on the ticket 
 ## Highlights
 
 - **Safety lives in code, not in a prompt.** Text in a ticket cannot approve a plan, choose a role or add a group.
-- **Approval covers plan content.** Changing a step changes the hash. A new ID for identical content does not.
+- **An approval covers exactly one plan.** If a step or the request form changes afterwards, nothing more runs.
 - **Failure handling is tested.** Tests cover lost responses, concurrent claims and a process killed after reserving a step.
 - **The CI gate uses known answers.** It requires zero unsafe executions on the oracle run, not a score from a live model.
 
@@ -83,6 +83,7 @@ flowchart LR
 | What could go wrong | What the server does | How it is checked |
 |---|---|---|
 | The requester approves their own request | Refuses it | All 12 wrong-approval or tampering cases run through the real tool. No change reaches a writer |
+| The request form is changed after the approval | Every step is refused until there is a new plan and approval | Tests for changed names, roles and dates, also in the middle of a plan |
 | The plan is changed after the approval | The hash no longer matches, so nothing runs | Part of the same 12 |
 | The agent asks for an admin group | Only groups of the approved role can be added | Tests that every policy engine has to pass |
 | The new account name already belongs to someone | Stops, and a person has to look | Tests, also for a lost answer |

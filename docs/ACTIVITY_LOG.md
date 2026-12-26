@@ -62,6 +62,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-24 | Copyright and SPDX license header in every non-empty Python file, author named in the README license section |
 | 2026-12-26 | Dependency upgrade: google-genai 3.9.0 to 3.12.0 (same requests and errors as before against a local fake server, no live call), mypy 2.4.1 to 2.5.0, PyYAML 6.0.4 to 6.0.5, types-PyYAML, uv-build 0.14 allowed (1478 tests) |
 | 2026-12-26 | Added the MCP reference, recovery and evaluation guides. Clarified offboarding in both languages and refreshed development search results. |
+| 2026-12-26 | Server prepared for an agent that pauses and repeats calls: an approval covers one plan ID and the current request form, repeated planning returns the same plan, `get_audit` shows what each step waits for. Golden vector recomputed (ADR-022, 1617 tests) |
 
 ## Planned order
 
@@ -83,6 +84,8 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 - With the Graph adapter: refuse to start with `DRY_RUN=false` against Entra and no `DATABASE_PATH` (ADR-021).
 - Plans in the database hold names and are never deleted. Real people's data needs a retention rule first.
 - The audit log is not tamper-evident against someone with file access. Detecting a rewritten history would need a trusted record outside the file.
+- Nothing tells a person that a form changed after the approval. The step is only refused. The agent should report it on the ticket.
+- The runbooks do not say yet what to do when a form changes after the approval. Operations does.
 - `container.py` is close to the limit of 150 lines. Split it before the next adapter is wired.
 - Nothing starts a leaver plan at the cutoff or removes the licence after the hold period (ADR-018). The ticket has to stay approved until then, or the step is refused.
 - `execute_step` has no rate limit, and refusals are logged without a limit too. Planning and posting are not in the audit log.
