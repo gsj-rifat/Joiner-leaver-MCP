@@ -121,6 +121,33 @@ async def test_other_content_is_another_plan(store: PlanStore, make_plan: PlanFa
     assert other.plan.plan_id == "plan-2"
 
 
+async def test_only_the_newest_plan_of_a_ticket_is_reused(
+    store: PlanStore, make_plan: PlanFactory
+) -> None:
+    """The first plan was replaced by the second, so its content comes back under a new id."""
+    await store.save_or_reuse(make_plan())
+    await store.save_or_reuse(make_plan(plan_id="plan-2", form_hash="form-2"))
+    assert (await store.save_or_reuse(make_plan(plan_id="plan-3"))).plan.plan_id == "plan-3"
+
+
+async def test_the_newest_plan_is_told_apart_by_ticket(
+    store: PlanStore, make_plan: PlanFactory
+) -> None:
+    assert await store.newest_id("JML-1") is None
+    for plan_id, issue_key in (("plan-b", "JML-1"), ("plan-a", "JML-1"), ("plan-c", "JML-2")):
+        await store.save(make_plan(plan_id=plan_id, issue_key=issue_key))
+    assert await store.newest_id("JML-1") == "plan-a"
+    assert await store.newest_id("JML-2") == "plan-c"
+    assert await store.newest_id("jml-1") is None
+
+
+async def test_a_started_plan_stays_the_newest(store: PlanStore, make_plan: PlanFactory) -> None:
+    for plan_id in ("plan-1", "plan-2"):
+        await store.save(make_plan(plan_id=plan_id))
+    await store.claim_step("plan-1", "s1", StepStatus.PENDING)
+    assert await store.newest_id("JML-1") == "plan-2"
+
+
 @pytest.mark.parametrize("result", [None, *RESULTS])
 async def test_a_plan_somebody_started_is_not_reused(
     store: PlanStore, make_plan: PlanFactory, make_step: StepFactory, result: StepStatus | None

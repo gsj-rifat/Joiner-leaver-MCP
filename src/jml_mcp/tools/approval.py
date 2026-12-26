@@ -28,6 +28,10 @@ NOT_APPROVED = Violation(
     message="the ticket has no approval for the newest plan posted on it",
 )
 
+_OLD_FORM = "FORM_CHANGED: the request form changed since this plan was made, plan again"
+# A late repeat of an old call must not change what the approver is looking at.
+_SUPERSEDED = "PLAN_SUPERSEDED: there is a newer plan for this ticket. Plan again, post that one"
+
 
 @dataclass(frozen=True)
 class Approvals:
@@ -51,18 +55,20 @@ async def _kept_back(approvals: Approvals, plan: Plan) -> Removals:
 
 
 async def post_plan(approvals: Approvals, plan_id: str) -> PostedPlan:
-    """Show the stored plan on its ticket. Posting the newest plan again changes nothing."""
+    """Show the newest plan of a ticket on it. Repeating that changes nothing."""
     with provider_errors():
         stored = await approvals.plans.get(plan_id)
         issue_key = stored.plan.issue_key
         ticket = await approvals.tickets.get_ticket(issue_key)
         if form_hash(ticket.fields) != stored.plan.form_hash:
-            raise ToolError("the request form changed since this plan was made, plan again")
+            raise ToolError(_OLD_FORM)
         shown = newest_post((await approvals.tickets.get_trail(issue_key)).plan_posts)
         already = shown is not None and shown.plan_id == plan_id
         if not already:
             if ticket.status == approvals.settings.approved_status:
                 raise ToolError("the ticket is already approved, so it takes no new plan")
+            if await approvals.plans.newest_id(issue_key) != plan_id:
+                raise ToolError(_SUPERSEDED)
             kept_back = await _kept_back(approvals, stored.plan)
             text = render_plan(stored, kept_back, approvals.settings)
             await approvals.tickets.post_plan(stored, text)
