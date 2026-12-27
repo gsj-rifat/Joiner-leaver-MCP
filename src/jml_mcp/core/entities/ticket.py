@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from datetime import date, datetime
+from enum import StrEnum
 
 from pydantic import Field, field_validator
 
@@ -9,6 +10,17 @@ from jml_mcp.core.logic.issue_key import is_valid_issue_key
 
 from .base import FrozenModel
 from .request import RequestType
+
+
+class FormField(StrEnum):
+    """The names of the fields in `TicketFields`, for a caller that has to point at one."""
+
+    REQUEST_TYPE = "request_type"
+    PERSON_NAME = "person_name"
+    ROLE = "role"
+    START_DATE = "start_date"
+    END_DATE = "end_date"
+    UPN = "upn"
 
 
 class TicketFields(FrozenModel):
