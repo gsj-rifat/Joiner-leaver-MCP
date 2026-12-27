@@ -22,14 +22,13 @@ from jml_mcp.core.interfaces.plans import PlanStore
 from jml_mcp.core.interfaces.policy import PolicyEngine
 from jml_mcp.core.interfaces.tickets import TicketProvider
 from jml_mcp.core.logic.form_hash import form_hash
-from jml_mcp.core.logic.joiner_rules import resolve_joiner
-from jml_mcp.core.logic.leaver_rules import leaver_removals, resolve_leaver
-from jml_mcp.core.logic.person_name import account_upn
+from jml_mcp.core.logic.leaver_rules import leaver_removals
 from jml_mcp.core.logic.plan_steps import joiner_steps, leaver_steps
 from jml_mcp.core.logic.step_kinds import ROLLBACK_KIND
 from jml_mcp.core.logic.timing_rules import not_before
 from jml_mcp.tools.errors import provider_errors
 from jml_mcp.tools.read import checked_key
+from jml_mcp.tools.subjects import find_joiner, find_leaver
 
 
 @dataclass(frozen=True)
@@ -110,9 +109,7 @@ async def plan_joiner(planning: Planning, issue_key: str) -> PlanAnswer:
     domain, matrix = planning.policy.upn_domain, planning.matrix
     with provider_errors():
         ticket = await _ticket_for(planning, issue_key, RequestType.JOINER)
-        upn = account_upn(ticket.fields.person_name or "", domain)
-        existing = await planning.directory.get_account(upn) if upn else None
-        joiner = resolve_joiner(ticket.fields, matrix, domain, existing)
+        joiner = await find_joiner(planning.directory, matrix, domain, ticket.fields)
         if not isinstance(joiner, Joiner):
             return PlanAnswer(issue_key=ticket.issue_key, questions=joiner)
         role, location = matrix.roles[joiner.role], planning.policy.usage_location
@@ -126,9 +123,7 @@ async def plan_leaver(planning: Planning, issue_key: str) -> PlanAnswer:
     """Plan the offboarding of one certain account, or return what has to be settled first."""
     with provider_errors():
         ticket = await _ticket_for(planning, issue_key, RequestType.LEAVER)
-        name = ticket.fields.person_name
-        matches = await planning.directory.find_by_name(name) if name else ()
-        leaver = resolve_leaver(ticket.fields, planning.matrix, matches)
+        leaver = await find_leaver(planning.directory, planning.matrix, ticket.fields)
         if not isinstance(leaver, Leaver):
             return PlanAnswer(issue_key=ticket.issue_key, questions=leaver)
         removals = leaver_removals(leaver.account, planning.settings)
