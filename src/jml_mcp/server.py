@@ -109,7 +109,8 @@ def build_server(
     )
     async def post_plan_tool(plan_id: str) -> PostedPlan:
         """Show a stored plan on its ticket, where a person can approve it. The server writes the
-        text. Post a plan only if it fits the ticket text. This approves nothing.
+        text. Post a plan only if it fits the ticket text. This approves nothing. Only the newest
+        plan of a ticket can be posted. On `PLAN_SUPERSEDED` or `FORM_CHANGED`, plan again.
         """
         return await post_plan(approvals, plan_id)
 
