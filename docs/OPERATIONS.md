@@ -42,7 +42,7 @@ approval response to resume execution. The server checks each step again.
 | `running` | Wait and read the audit again. A disconnected caller does not cancel execution. Do not start another copy. |
 | `failed` | Inspect the error and establish whether the change landed. Retry the same step only after resolving the cause. |
 | `blocked` | Stop. A person must verify the account and plan again. Never give an existing account the new user's access. |
-| `simulated` | Report a preview only. It satisfies dependencies only in dry run. |
+| `simulated` | Report a preview only. It satisfies dependencies only in dry run. Check `mode` in the audit answer. |
 | `done` | Do not repeat the change. Inspect the result to distinguish `applied` from `already_done`. |
 
 `rolled_back` is reserved in the model. There is no rollback tool. A failed step need not hold up

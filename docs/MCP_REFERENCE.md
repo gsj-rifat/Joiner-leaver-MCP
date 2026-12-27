@@ -58,7 +58,7 @@ Save `plan.plan_id` for all remaining calls. **Both planning tools** return `iss
 - `plan: null` with `questions` containing `code` and `text`. Ask the requester. Nothing was stored.
 
 The opposite request type is a tool error. Do not infer missing fields from prose. Repeating a
-planning call returns the same plan and ID until one of its steps has started or the content changes.
+planning call returns the same plan and ID until one of its steps has started or another plan replaced it.
 A changed request form always gives a new plan. Neither tool posts a comment or changes the directory.
 
 ## `post_plan`
@@ -67,9 +67,9 @@ Arguments: `{"plan_id":"<plan_id>"}`
 
 After comparing the draft with the ticket, post the server-rendered plan to the simulated ticket.
 Returns `issue_key`, `plan_id`, `plan_hash` and `already_posted` (false on first post, true if still
-the latest, also after the approval). Posting an older plan again can replace which plan is up for
-approval. An approved ticket refuses any other plan. If the request form changed since the plan was
-made, the post is an error: plan again. Dry run does not suppress this demo comment.
+the latest, also after the approval). An approved ticket refuses any other plan. Two errors start with
+a stable code and both mean plan again: `PLAN_SUPERSEDED` (a newer plan exists for the ticket, posted
+or not) and `FORM_CHANGED` (the request form was edited since planning). Dry run does not suppress this demo comment.
 
 ## `check_approval`
 
@@ -96,9 +96,10 @@ step, read the audit before deciding whether to retry. Never retry a blocked acc
 
 Arguments: `{"plan_id":"<plan_id>"}`
 
-Read-only. Returns `plan_id`, `issue_key`, `server_time`, `steps` (`id`, `kind`, `status`,
+Read-only. Returns `plan_id`, `issue_key`, `mode`, `server_time`, `steps` (`id`, `kind`, `status`,
 `depends_on`, `not_before`) and `events` in append order. To plan the next look, compare `not_before`
-with `server_time`. Null means that no time holds the step back. The server still decides each step. After the negative test, expect `s1` still `pending` and a `denied` event with reason
+with `server_time`. Null means that no time holds the step back.
+A `simulated` step counts as done only while `mode` is `dry_run`. The server still decides each step. After the negative test, expect `s1` still `pending` and a `denied` event with reason
 `NOT_APPROVED`. Polling does not reserve a step. Missing or damaged records are errors, not a
 successful empty history.
 
