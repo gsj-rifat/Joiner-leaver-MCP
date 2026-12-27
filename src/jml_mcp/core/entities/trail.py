@@ -24,9 +24,17 @@ class PlanPost(FrozenModel):
     plan_hash: str = Field(min_length=1)
 
 
+class Note(FrozenModel):
+    """A comment of this server that is no plan. The marker names its content."""
+
+    at: datetime
+    marker: str = Field(min_length=1)
+
+
 class TicketTrail(FrozenModel):
-    """Everything on a ticket that decides about an approval. The order of the lists is not
-    relied on, only the times are."""
+    """What this server wrote on a ticket, and its status changes. Only plans and status changes
+    decide about an approval. The order of the lists is not relied on, only the times are."""
 
     status_changes: tuple[StatusChange, ...] = ()
     plan_posts: tuple[PlanPost, ...] = ()
+    notes: tuple[Note, ...] = ()

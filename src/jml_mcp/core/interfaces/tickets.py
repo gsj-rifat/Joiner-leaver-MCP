@@ -39,7 +39,7 @@ class ApprovalTrail(ABC):
     """Shows plans on tickets, and reads back what decides about an approval.
 
     It has no way to change a status, so nothing built on it can approve. As above, the key is
-    checked here and an implementation only provides the two methods with an underscore.
+    checked here and an implementation only provides the methods with an underscore.
     """
 
     async def post_plan(self, stored: StoredPlan, text: str) -> None:
@@ -48,6 +48,18 @@ class ApprovalTrail(ABC):
         if not is_valid_issue_key(plan.issue_key):
             raise TicketNotFound("not a valid issue key")
         await self._add_plan(plan.issue_key, plan.plan_id, stored.plan_hash, text)
+
+    async def post_note(self, issue_key: str, marker: str, text: str) -> bool:
+        """Add a comment that is no plan. If it is already the newest thing this server wrote on
+        the ticket, add nothing. Returns whether it was added. Two callers at the same moment can
+        still both add it."""
+        trail = await self.get_trail(issue_key)
+        times = [post.at for post in trail.plan_posts] + [note.at for note in trail.notes]
+        latest = max(times, default=None)
+        if any(note.at == latest and note.marker == marker for note in trail.notes):
+            return False
+        await self._add_note(issue_key, marker, text)
+        return True
 
     async def get_trail(self, issue_key: str) -> TicketTrail:
         """Return the whole trail, or raise. A cut-off one could hide that an approval ended."""
@@ -60,9 +72,13 @@ class ApprovalTrail(ABC):
         """Add the text to the ticket so that `_fetch_trail` finds the plan again."""
 
     @abstractmethod
+    async def _add_note(self, issue_key: str, marker: str, text: str) -> None:
+        """Add the text to the ticket so that `_fetch_trail` finds the marker again."""
+
+    @abstractmethod
     async def _fetch_trail(self, issue_key: str) -> TicketTrail:
-        """Only plans that the server's own account posted, unedited, may be returned. A comment
-        by anyone else that looks like a plan is not one."""
+        """Only plans and notes that the server's own account posted, unedited, may be returned. A
+        comment by anyone else that looks like a plan is not one."""
 
 
 class TicketSystem(TicketProvider, ApprovalTrail):

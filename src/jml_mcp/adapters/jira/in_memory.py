@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 
 from jml_mcp.core.entities.ticket import Ticket, TicketFields
-from jml_mcp.core.entities.trail import PlanPost, StatusChange, TicketTrail
+from jml_mcp.core.entities.trail import Note, PlanPost, StatusChange, TicketTrail
 from jml_mcp.core.interfaces.tickets import TicketNotFound, TicketSystem
 
 
@@ -17,7 +17,8 @@ class InMemoryTicketProvider(TicketSystem):
     ) -> None:
         self._tickets = {ticket.issue_key: ticket for ticket in tickets}
         self._trails = {key: TicketTrail() for key in self._tickets}
-        self._texts: dict[str, tuple[str, ...]] = {}
+        self._texts: dict[str, tuple[str, ...]] = {}  # the plans only
+        self._comments: dict[str, tuple[str, ...]] = {}
         self._now = now
         self._last = datetime.min.replace(tzinfo=UTC)
 
@@ -37,6 +38,13 @@ class InMemoryTicketProvider(TicketSystem):
         posts = (*trail.plan_posts, post)
         self._trails[issue_key] = trail.model_copy(update={"plan_posts": posts})
         self._texts[issue_key] = (*self.plan_texts(issue_key), text)
+        self._comments[issue_key] = (*self.comments(issue_key), text)
+
+    async def _add_note(self, issue_key: str, marker: str, text: str) -> None:
+        trail = await self._fetch_trail(issue_key)
+        notes = (*trail.notes, Note(at=self._tick(), marker=marker))
+        self._trails[issue_key] = trail.model_copy(update={"notes": notes})
+        self._comments[issue_key] = (*self.comments(issue_key), text)
 
     def _tick(self) -> datetime:
         """The clock of the computer can stand still between two calls, a history cannot."""
@@ -58,3 +66,7 @@ class InMemoryTicketProvider(TicketSystem):
 
     def plan_texts(self, issue_key: str) -> tuple[str, ...]:
         return self._texts.get(issue_key, ())
+
+    def comments(self, issue_key: str) -> tuple[str, ...]:
+        """Everything the server wrote on the ticket, in order."""
+        return self._comments.get(issue_key, ())
