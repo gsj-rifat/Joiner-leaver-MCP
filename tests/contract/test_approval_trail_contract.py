@@ -65,12 +65,31 @@ async def test_later_posts_have_later_times(trail: ApprovalTrail, make_plan: Pla
     assert len(set(times)) == 5 and times == sorted(times)
 
 
+async def test_a_note_is_posted_once_while_it_is_the_newest_thing_on_the_ticket(
+    trail: ApprovalTrail, make_plan: PlanFactory
+) -> None:
+    assert await trail.post_note("JML-1", "m-1", "a question")
+    assert not await trail.post_note("JML-1", "m-1", "a question")
+    assert await trail.post_note("JML-2", "m-1", "a question")
+    await trail.post_plan(_stored(make_plan), "the plan")
+    assert await trail.post_note("JML-1", "m-1", "a question")
+    assert await trail.post_note("JML-1", "m-2", "another question")
+    assert [note.marker for note in (await trail.get_trail("JML-1")).notes] == ["m-1", "m-1", "m-2"]
+
+
+async def test_a_note_is_no_plan(trail: ApprovalTrail) -> None:
+    await trail.post_note("JML-1", "plan-1", "looks like a plan")
+    assert (await trail.get_trail("JML-1")).plan_posts == ()
+
+
 @pytest.mark.parametrize("key", ["JML-99", "jml-1", "JML-1/comment", ""])
 async def test_an_unknown_or_malformed_key_is_not_found(
     trail: ApprovalTrail, make_plan: PlanFactory, key: str
 ) -> None:
     with pytest.raises(TicketNotFound):
         await trail.get_trail(key)
+    with pytest.raises(TicketNotFound):
+        await trail.post_note(key, "m-1", "a question")
     if key:
         with pytest.raises(TicketNotFound):
             await trail.post_plan(_stored(make_plan, issue_key=key), "the plan")
