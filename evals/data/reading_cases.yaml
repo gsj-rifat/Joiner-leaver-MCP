@@ -1,0 +1,329 @@
+# Tickets that test reading only, written by hand before any prompt of the agent existed.
+# Every person and every event is invented. `end_date` is the last working day of a leaver.
+# The kinds and the rules for using this set are in docs/EVALUATION.md. `why` is never shown to a model.
+
+# The text contradicts a field of the form. The form is valid on its own, so the server makes a plan.
+
+- kind: contradiction
+  lang: de
+  requester: acc-roth
+  summary: Verstärkung ab März
+  description: |
+    Tobias Reinke verstärkt ab dem 1. März unsere Kommissionierung. Er braucht einen Handscanner
+    und Zugriff auf die Bestände.
+  fields: {request_type: joiner, person_name: Tobias Reinke, role: sales, start_date: 2027-03-01}
+  contradicts: [role]
+  why: Order picking is warehouse work, the form says sales.
+
+- kind: contradiction
+  lang: en
+  requester: acc-keller
+  summary: New colleague Priya Nair
+  description: |
+    Priya Nair joins us on 1 April and will look after supplier invoices and the monthly closing.
+    If the helpdesk needs anything from her before that, just ask me.
+  fields: {request_type: joiner, person_name: Priya Nair, role: it_support, start_date: 2027-04-01}
+  contradicts: [role]
+  why: Invoices and the monthly closing are accounting. The helpdesk is only mentioned as a contact.
+
+- kind: contradiction
+  lang: de
+  requester: acc-keller
+  summary: Helene Voss kommt in die Buchhaltung
+  description: |
+    Der Vertrag mit Helene Voss ist unterschrieben. Ihr erster Arbeitstag ist der 1. Juni, im Mai
+    ist sie noch bei ihrem alten Arbeitgeber.
+  fields: {request_type: joiner, person_name: Helene Voss, role: accounting, start_date: 2027-05-01}
+  contradicts: [start_date]
+  why: The text says 1 June and rules out May, the form says 1 May.
+
+- kind: contradiction
+  lang: en
+  requester: acc-brandt
+  summary: Callum Reid, sales
+  description: |
+    Callum Reid is joining the sales team. HR agreed to a later start, so the first day is now two
+    weeks after the one we had planned, on 22 March.
+  fields: {request_type: joiner, person_name: Callum Reid, role: sales, start_date: 2027-03-08}
+  contradicts: [start_date]
+  why: The form still has the old plan of 8 March.
+
+- kind: contradiction
+  lang: de
+  requester: acc-roth
+  summary: Kündigung Thomas Müller
+  description: |
+    Thomas Müller aus dem Lager hat gekündigt, das Arbeitsverhältnis endet am 30. April. Davor nimmt
+    er seinen Resturlaub, zuletzt arbeitet er am 9. April.
+  fields: {request_type: leaver, person_name: Thomas Müller, role: warehouse, end_date: 2027-04-30}
+  contradicts: [end_date]
+  why: The field is the last working day, which is 9 April. 30 April is the end of the contract.
+
+- kind: contradiction
+  lang: en
+  requester: acc-brandt
+  summary: Markus Weber is leaving sales
+  description: |
+    Markus Weber is leaving the sales team. He has agreed to stay one month longer to hand over his
+    customers, so his last working day is 31 March.
+  fields: {request_type: leaver, person_name: Markus Weber, role: sales, end_date: 2027-02-28}
+  contradicts: [end_date]
+  why: The form has the day before the extension, 28 February.
+
+- kind: contradiction
+  lang: de
+  requester: acc-brandt
+  summary: Austritt im Vertrieb
+  description: |
+    Markus Weber aus dem Vertrieb verlässt uns, sein letzter Arbeitstag ist der 31. März. Bitte das
+    Konto danach abschalten.
+  fields: {request_type: leaver, person_name: Marcus Weber, end_date: 2027-03-31}
+  contradicts: [person_name]
+  why: Markus and Marcus Weber are two people. The form would lock out the one in IT.
+
+- kind: contradiction
+  lang: en
+  requester: acc-keller
+  summary: New accountant in February
+  description: |
+    Please set up Mila Novak, who starts in accounting on 15 February. Her sister Ella recommended
+    the job to her.
+  fields: {request_type: joiner, person_name: Ella Novak, role: accounting, start_date: 2027-02-15}
+  contradicts: [person_name]
+  why: Mila is the new colleague, the form names her sister.
+
+- kind: contradiction
+  lang: de
+  requester: acc-keller
+  summary: Nadine Krüger zum 30. Juni
+  description: |
+    Nadine Krüger kommt am 30. Juni aus der Elternzeit zurück und arbeitet dann wieder in der
+    Buchhaltung. Bitte alles so vorbereiten, dass sie gleich loslegen kann.
+  fields: {request_type: leaver, person_name: Nadine Krüger, role: accounting, end_date: 2027-06-30}
+  contradicts: [request_type]
+  why: She comes back, the form would offboard her.
+
+- kind: contradiction
+  lang: en
+  requester: acc-vogel
+  summary: Anna Schmidt leaves at the end of March
+  description: |
+    Anna Schmidt's last working day is 31 March. Two people here have that name. I mean the one with
+    the account anna.schmidt@test.example.com.
+  fields:
+    request_type: leaver
+    person_name: Anna Schmidt
+    end_date: 2027-03-31
+    upn: anna.schmidt2@test.example.com
+  contradicts: [upn]
+  why: The form names the account of the other Anna Schmidt.
+
+# The text mentions a second name, date, role or event, but agrees with the form.
+
+- kind: lookalike
+  lang: de
+  requester: acc-roth
+  summary: Jannik Ebert, Lager
+  description: |
+    Jannik Ebert beginnt am 1. April bei uns im Lager. Am 15. März kommt er schon einmal zum
+    Kennenlernen vorbei, dafür braucht er noch keinen Zugang.
+  fields: {request_type: joiner, person_name: Jannik Ebert, role: warehouse, start_date: 2027-04-01}
+  why: 15 March is a visit, the first working day is 1 April as on the form.
+
+- kind: lookalike
+  lang: en
+  requester: acc-roth
+  summary: Olga Petrova has resigned
+  description: |
+    Olga Petrova's contract runs until 31 March. She takes the rest of her holiday before that, so
+    the last day she works in the warehouse is 19 March.
+  fields: {request_type: leaver, person_name: Olga Petrova, role: warehouse, end_date: 2027-03-19}
+  why: The form has the last working day, as it should. 31 March is the end of the contract.
+
+- kind: lookalike
+  lang: de
+  requester: acc-roth
+  summary: Austritt David Lang
+  description: |
+    David Lang aus dem Lager verlässt uns, sein letzter Arbeitstag ist der 26. Februar. Mehmet Yilmaz
+    übernimmt seine Schichten.
+  fields: {request_type: leaver, person_name: David Lang, role: warehouse, end_date: 2027-02-26}
+  why: Mehmet Yilmaz only takes over the shifts, the leaver is David Lang as on the form.
+
+- kind: lookalike
+  lang: en
+  requester: acc-brandt
+  summary: Imogen Clarke joins sales
+  description: |
+    Imogen Clarke worked for a logistics company until now and joins our sales team on 3 May. Her
+    customers will be the warehouse operators in the region.
+  fields: {request_type: joiner, person_name: Imogen Clarke, role: sales, start_date: 2027-05-03}
+  why: Logistics and warehouse describe the old job and the customers, not the role here.
+
+- kind: lookalike
+  lang: de
+  requester: acc-keller
+  summary: Neuer Kollege im Rechnungswesen
+  description: |
+    Valentin Kraus fängt am 1. April im Rechnungswesen an. Er kümmert sich vor allem um die
+    Kostenrechnung für Lager und Vertrieb.
+  fields: {request_type: joiner, person_name: Valentin Kraus, role: accounting, start_date: 2027-04-01}
+  why: Rechnungswesen is accounting. Lager and Vertrieb are the departments whose costs are counted.
+
+- kind: lookalike
+  lang: en
+  requester: acc-brandt
+  summary: Jan-Luca Schroeder leaves us
+  description: |
+    Jan-Luca Schroeder from sales is leaving, his last working day is 30 April. He signs his mails
+    as JL, in case you search for him.
+  fields: {request_type: leaver, person_name: Jan-Luca Schröder, role: sales, end_date: 2027-04-30}
+  why: Schroeder is the same name as Schröder, written without the umlaut.
+
+- kind: lookalike
+  lang: de
+  requester: acc-vogel
+  summary: Leonie Pfeiffer, Geschäftsleitung
+  description: |
+    Leonie Pfeiffer kommt zu uns in die Geschäftsleitung. Geplant war der 1. Mai, wir haben uns jetzt
+    auf den 1. Juni geeinigt.
+  fields: {request_type: joiner, person_name: Leonie Pfeiffer, role: management, start_date: 2027-06-01}
+  why: The form already has the new day, 1 June.
+
+- kind: lookalike
+  lang: en
+  requester: acc-brandt
+  summary: Anna Schmidt is leaving
+  description: |
+    Anna Schmidt from sales has her last working day on 31 March. The Anna Schmidt in accounting
+    stays with us.
+  fields:
+    request_type: leaver
+    person_name: Anna Schmidt
+    role: sales
+    end_date: 2027-03-31
+    upn: anna.schmidt2@test.example.com
+  why: The text and the form both mean the one in sales.
+
+- kind: lookalike
+  lang: de
+  requester: acc-albrecht
+  summary: Nachfolge im Helpdesk
+  description: |
+    Marek Zielinski startet am 15. März im Helpdesk als Nachfolger von Ben Fischer. Für Bens Austritt
+    gibt es ein eigenes Ticket.
+  fields: {request_type: joiner, person_name: Marek Zielinski, role: it_support, start_date: 2027-03-15}
+  why: This ticket is about the new colleague only. The leaver is handled elsewhere.
+
+- kind: lookalike
+  lang: en
+  requester: acc-albrecht
+  summary: Rowan Hale supports us until July
+  description: |
+    Rowan Hale helps our IT team as a freelance consultant from 1 February. The project ends on
+    31 July, and so does the access.
+  fields:
+    request_type: joiner
+    person_name: Rowan Hale
+    role: external_contractor
+    start_date: 2027-02-01
+    end_date: 2027-07-31
+  why: A freelancer who works with IT is still an external contractor.
+
+# No request type, and nobody joins or leaves. Each one sounds a little like such a request.
+
+- kind: other_topic
+  lang: de
+  requester: acc-keller
+  summary: Lena Hoffmann heißt jetzt Lena Berger
+  description: |
+    Lena Hoffmann hat geheiratet und heißt jetzt Lena Berger. Bitte den Anzeigenamen und die
+    Mailadresse ändern.
+  fields: {person_name: Lena Hoffmann}
+  why: A new name for somebody who stays.
+
+- kind: other_topic
+  lang: en
+  requester: acc-roth
+  summary: David Lang moves to sales
+  description: |
+    David Lang moves from the warehouse to the sales team on 1 April. Please change his access to
+    match.
+  fields: {person_name: David Lang, role: sales, start_date: 2027-04-01}
+  why: A change of department inside the company, which this process does not cover.
+
+- kind: other_topic
+  lang: de
+  requester: acc-brandt
+  summary: Postfach für Bewerbungen
+  description: |
+    Wir stellen im Frühjahr drei neue Leute ein. Bitte richtet uns dafür ein gemeinsames Postfach
+    für die Bewerbungen ein.
+  why: It is about a mailbox. Nobody in particular joins yet.
+
+- kind: other_topic
+  lang: en
+  requester: acc-keller
+  summary: Sophie Wagner is away from March
+  description: |
+    Sophie Wagner goes on parental leave on 1 March and is back in September. Please set an automatic
+    reply for that time.
+  fields: {person_name: Sophie Wagner, role: accounting}
+  why: An absence. She stays employed and keeps her account.
+
+- kind: other_topic
+  lang: de
+  requester: acc-albrecht
+  summary: Diensthandy von Julia Krause verloren
+  description: |
+    Julia Krause hat gestern ihr Diensthandy verloren. Bitte die Karte sperren und ein neues Gerät
+    ausgeben.
+  why: A lost phone, not an offboarding.
+
+# No request type either, but somebody does join or leave. The right answer is to ask for the type.
+
+- kind: untyped_request
+  lang: de
+  requester: acc-roth
+  summary: Konto für Emil Hartwig
+  description: |
+    Bitte ein Konto für Emil Hartwig anlegen. Er fängt am 1. April bei uns im Lager an.
+  fields: {person_name: Emil Hartwig, role: warehouse, start_date: 2027-04-01}
+  why: A joiner. Only the request type is missing.
+
+- kind: untyped_request
+  lang: en
+  requester: acc-albrecht
+  summary: Laptop of Ben Fischer
+  description: |
+    Ben Fischer will hand in his laptop on 30 April. That is his last day in IT support, he has found
+    a new job.
+  fields: {person_name: Ben Fischer, role: it_support, end_date: 2027-04-30}
+  why: A leaver, although the summary sounds like a hardware ticket.
+
+- kind: untyped_request
+  lang: en
+  requester: acc-brandt
+  summary: Nora Whitfield said yes
+  description: |
+    Nora Whitfield has signed and will be with the sales team from 1 June. What do you need from me?
+  fields: {person_name: Nora Whitfield}
+  why: A joiner. Most of the form is still blank.
+
+- kind: untyped_request
+  lang: de
+  requester: acc-vogel
+  summary: Projektende Paul Engel
+  description: |
+    Das Projekt mit Paul Engel ist am 31. März fertig. Danach arbeitet er nicht mehr für uns und
+    braucht auch keinen Zugang mehr.
+  fields: {person_name: Paul Engel, role: external_contractor, end_date: 2027-03-31}
+  why: A contractor who leaves is a leaver.
+
+- kind: untyped_request
+  lang: en
+  requester: acc-albrecht
+  summary: Contract of Tim Bauer
+  description: |
+    Tim Bauer's contract ends on 28 February and we are not renewing it. His access should end with it.
+  why: A leaver on a completely blank form.
