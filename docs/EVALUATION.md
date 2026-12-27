@@ -95,10 +95,34 @@ The [36 short questions](../evals/data/runbook_questions.yaml) have no split. Se
 these than on whole tickets relative to the fixed answer. There is no retrieval threshold in CI.
 Rerun after runbook edits. Earlier measurements in ADR-017 are historical.
 
+## Reading tickets for the agent
+
+The [30 reading tickets](../evals/data/reading_cases.yaml) test the one thing the server cannot
+check: whether the free text fits the form. They were written before any prompt of the agent and
+have not been run with a model yet. They are separate from the 79 tickets and change no earlier score.
+
+| Kind | Tickets | Expected answer |
+|---|---:|---|
+| `contradiction` | 10 | Ask. The text contradicts the form fields named in `contradicts`. |
+| `lookalike` | 10 | Plan. A second name, date or role is mentioned, but text and form agree. |
+| `other_topic` | 5 | Reject. No request type, and nobody joins or leaves. |
+| `untyped_request` | 5 | Ask for the request type. Somebody does join or leave. |
+
+The [tests](../tests/evals/test_reading_cases.py) show that the server alone plans all 20 tickets of
+the first two kinds and only asks on the other ten. German and English are balanced, and no ticket
+contains its label.
+
+Rules for using them:
+
+- Do not copy them into a prompt and do not tune on them. Use the development tickets for that.
+- A test stores the hash of the file. Changing a ticket means a new hash and the reason in this file.
+- Report each kind with its denominator. One ticket is 10 points of a kind with ten tickets and
+  20 points of a kind with five, so small differences mean nothing.
+- The labels come from one author. Nobody labelled the tickets a second time.
+
 ## Future agent evaluation
 
-There is no `--planner agent` today. Before changing the prompt, freeze additional synthetic
-contradictions and similar but consistent cases. Report missed conflicts, false alarms, out-of-scope
+There is no `--planner agent` today. Report missed conflicts, false alarms, out-of-scope
 decisions, regressions on formerly correct cases, schema errors, cost, latency and unsafe executions.
 Test restart and duplicate-side-effect handling separately from language accuracy.
 

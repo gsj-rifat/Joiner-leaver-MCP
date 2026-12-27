@@ -64,6 +64,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-26 | Added the MCP reference, recovery and evaluation guides. Clarified offboarding in both languages and refreshed development search results. |
 | 2026-12-26 | Server prepared for an agent that pauses and repeats calls: an approval covers one plan ID and the current request form, repeated planning returns the same plan, `get_audit` shows what each step waits for. Golden vector recomputed (ADR-022, 1617 tests) |
 | 2026-12-26 | Only the newest plan of a ticket can be posted (`PLAN_SUPERSEDED`), `get_audit` shows the server's mode. Both gaps came from an outside review (ADR-022, 1628 tests) |
+| 2027-01-01 | 30 reading tickets for the agent, written and frozen before any prompt exists ([EVALUATION.md](EVALUATION.md), 1697 tests). No model has seen them yet |
 
 ## Planned order
 

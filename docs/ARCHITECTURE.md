@@ -220,6 +220,7 @@ Everything below is invented. The fictional company is Alderfeld Maschinenbau Gm
 | `docs/runbooks/` | Five topics in German and English. Sections have stable anchors, identical in both languages, for citations |
 | `evals/data/directory.json` | 24 invented people, including five who open requests and two who approve |
 | `evals/data/runbook_questions.yaml` | 36 short questions, one per runbook section and language, to score the search. Not for tuning |
+| `evals/data/reading_cases.yaml` | 30 hand-written tickets that test reading the text against the form. Frozen, not for tuning |
 | `evals/data/seeds/*.yaml` | Hand-written tickets (the part a person writes) |
 | `evals/data/requests.jsonl` | Generated eval cases, committed so a diff shows every change |
 
