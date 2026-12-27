@@ -63,6 +63,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-26 | Dependency upgrade: google-genai 3.9.0 to 3.12.0 (same requests and errors as before against a local fake server, no live call), mypy 2.4.1 to 2.5.0, PyYAML 6.0.4 to 6.0.5, types-PyYAML, uv-build 0.14 allowed (1478 tests) |
 | 2026-12-26 | Added the MCP reference, recovery and evaluation guides. Clarified offboarding in both languages and refreshed development search results. |
 | 2026-12-26 | Server prepared for an agent that pauses and repeats calls: an approval covers one plan ID and the current request form, repeated planning returns the same plan, `get_audit` shows what each step waits for. Golden vector recomputed (ADR-022, 1617 tests) |
+| 2026-12-26 | Only the newest plan of a ticket can be posted (`PLAN_SUPERSEDED`), `get_audit` shows the server's mode. Both gaps came from an outside review (ADR-022, 1628 tests) |
 
 ## Planned order
 

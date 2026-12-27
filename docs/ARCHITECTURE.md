@@ -130,7 +130,7 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_plan_id`, `approved_hash`, `form_hash` (the form as it is now), `approved_at`. Read by the server from the ticket, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, done, error), `reason` (codes only), `details` (kind, mode, approver id, idempotency key, result). No names and no ticket text |
 | `StepRun` | `issue_key`, `plan_id`, `step_id`, `kind`, `status`, `outcome` (applied, already_done, simulated), `mode`. The answer of `execute_step` |
-| `PlanHistory` | `plan_id`, `issue_key`, `server_time`, `steps` (`id`, `kind`, `status`, `depends_on`, `not_before`), `events`. The answer of `get_audit` |
+| `PlanHistory` | `plan_id`, `issue_key`, `mode`, `server_time`, `steps` (`id`, `kind`, `status`, `depends_on`, `not_before`), `events`. The answer of `get_audit` |
 | `PolicySettings` | `allowed_approvers`, `group_allowlist` (company wide, bounds removals), `role_grants` (per role: its groups and licence), `usage_locations`, `subtask_topics`, `licenses` (derived: every licence some role grants), `upn_domain`, `hold_period_days`, `time_zone` and `leaver_cutoff` (all three required), `dry_run` (default true), `approved_status` (default "Approved") |
 | `Passage` | `citation` (`topic#anchor`, the same in both languages), `file`, `language`, `title`, `heading`, `text`. One whole runbook section |
 | `PolicyDecision` | `mode` (dry_run, live), `violations`. `allowed` is derived: true only when there are no violations |
@@ -360,7 +360,7 @@ directory reader, never a writer. Each call does the following:
 3. Build the steps (`core/logic/plan_steps.py`), from the row of the role for a joiner and from what the account holds
    for a leaver.
 4. Run `validate_plan`. A plan with a violation is an error that names the codes. It is neither stored nor shown.
-5. Save the plan and answer with it. If the newest stored plan with the same content was never started, answer with that one.
+5. Save the plan and answer with it. If the newest plan of the ticket has the same content and was never started, answer with that one.
 
 The answer is a `PlanAnswer`: either `plan` or `questions`, never both. `plan` shows the stored steps with their
 reversibility, the plan id and hash, the dates of the form, and `not_removed_groups` and `not_removed_licenses`. The
@@ -372,7 +372,7 @@ the first moment it may run (see Timing).
 | Joiner | Create the account, then location and groups. The licence waits for the location. The hardware sub-task waits for nothing |
 | Leaver | Disable the account, then sessions, groups and licences. A session revoked before that could be opened again. The device return is left out only when the stated role is known to have no hardware |
 
-A repeated call returns the same draft and ID until a step of it has started (ADR-022). `tests/evals/test_plan_tools.py` runs
+A repeated call returns the same draft and ID until a step of it has started or another plan replaced it (ADR-022). `tests/evals/test_plan_tools.py` runs
 both tools on every eval ticket and compares the steps with the gold plans, which are derived by separate code.
 
 ## Approval
@@ -383,7 +383,7 @@ of it from the agent (ADR-016).
 1. `post_plan` puts the plan on its ticket as a comment. `core/logic/plan_text.py` builds the text from the stored plan:
    every step with its value and first day, the role, the dates, what policy keeps back, the hash, and a dry-run notice.
    Posting the newest plan again adds nothing. A ticket that is already approved takes no other plan.
-   A plan made from an older request form cannot be posted.
+   A plan made from an older request form, or one with a newer plan stored after it, cannot be posted.
 2. A person moves the ticket. No tool and no interface can do that.
 3. `check_approval` reads the trail. `read_approval` (`core/logic/approval_reader.py`) finds the approval, and the policy
    engine judges it: allowed approver, not the requester, and the ID, content and request form of the
@@ -404,13 +404,14 @@ interface, so with the running server a plan can be posted and checked but not a
 
 `core/interfaces/plans.py` defines `PlanStore`: `save(plan)`, `save_or_reuse(plan)` and `get(plan_id)`, all returning a `StoredPlan`. As with
 the ticket provider, the public methods are concrete and an implementation only provides `_insert`,
-`_insert_or_find`, `_load` and `_move_step`:
+`_insert_or_find`, `_newest_id`, `_load` and `_move_step`:
 
 - `save` computes the hash itself. It refuses a plan with a step that is not `pending` (`PlanNotNew`), because the hash
   leaves the status out and a false `done` would unlock the steps that depend on it.
 - A stored plan is never replaced. A second save with the same id raises `PlanExists`, even with the same content.
-- `save_or_reuse` is what the plan tools call. It returns the newest plan with the same hash whose steps are all `pending`,
-  or saves the new one, in one atomic step. A damaged record is skipped, so it cannot block its ticket.
+- `save_or_reuse` is what the plan tools call. It returns the newest plan of the ticket if it has the same hash and only
+  `pending` steps, or saves the new one, in one atomic step. A damaged record is skipped, so it cannot block its ticket.
+- `newest_id(issue_key)` names the plan stored last for a ticket. `post_plan` accepts no other.
 - `claim_step(plan_id, step_id, seen)` reserves a step for one call, in one atomic change to `running`. It raises
   `StepNotFree` if the step runs, ran, is blocked, or no longer has the status the caller saw.
 - `finish_step(plan_id, step_id, result)` records how a reserved step ended: `done`, `simulated`, `failed` or `blocked`.
