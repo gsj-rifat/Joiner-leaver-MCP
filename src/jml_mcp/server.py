@@ -15,6 +15,7 @@ from jml_mcp.core.interfaces.directory import DirectoryReader
 from jml_mcp.core.interfaces.retriever import Retriever
 from jml_mcp.core.interfaces.tickets import TicketProvider
 from jml_mcp.server_execution import add_execution_tools
+from jml_mcp.server_notes import add_note_tools
 from jml_mcp.tools.approval import Approvals, check_approval, post_plan
 from jml_mcp.tools.plan import Planning, plan_joiner, plan_leaver
 from jml_mcp.tools.read import check_user, get_request, search_runbook
@@ -127,4 +128,5 @@ def build_server(
         return await check_approval(approvals, plan_id)
 
     add_execution_tools(mcp, execution)
+    add_note_tools(mcp, planning, approvals, execution)
     return mcp

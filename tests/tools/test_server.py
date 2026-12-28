@@ -68,6 +68,8 @@ async def test_the_server_lists_its_tools_and_none_can_approve() -> None:
         "plan_joiner",
         "plan_leaver",
         "post_plan",
+        "post_questions",
+        "post_result",
         "search_runbook",
     ]
 
@@ -86,7 +88,7 @@ async def test_the_hints_say_which_tools_only_read_and_that_only_one_destroys() 
         tools = await client.list_tools()
     for tool in tools:
         assert tool.annotations is not None, tool.name
-        writes = tool.name in {"plan_joiner", "plan_leaver", "post_plan", "execute_step"}
+        writes = tool.name.startswith(("plan_", "post_", "execute_"))
         assert tool.annotations.read_only_hint is not writes, tool.name
         if writes:
             assert tool.annotations.destructive_hint is (tool.name == "execute_step"), tool.name

@@ -3,7 +3,8 @@
 [Start the local server](SETUP.md#run-the-server) and connect a Streamable HTTP client to
 `http://127.0.0.1:8000/mcp`. Keep it on loopback. There is no client authentication.
 Use MCP `tools/list` for the full schemas. Below, each JSON object is the **arguments** to `tools/call`,
-not an HTTP body. Values are strings except for `k`, an optional integer.
+not an HTTP body. Values are strings except for `k` (an optional integer), `contradicts` (a list) and
+`other_topic` (true or false).
 
 Run the examples in order on a fresh demo server. Replace `<plan_id>` with **`plan.plan_id` from
 `plan_joiner`**, not the ticket key, hash or leaver plan ID. The expected execution refusal is intentional.
@@ -67,9 +68,22 @@ Arguments: `{"plan_id":"<plan_id>"}`
 
 After comparing the draft with the ticket, post the server-rendered plan to the simulated ticket.
 Returns `issue_key`, `plan_id`, `plan_hash` and `already_posted` (false on first post, true if still
-the latest, also after the approval). An approved ticket refuses any other plan. Two errors start with
-a stable code and both mean plan again: `PLAN_SUPERSEDED` (a newer plan exists for the ticket, posted
+the latest, also after the approval). An approved ticket refuses any other plan (`TICKET_APPROVED`): a
+person has to move it back first. Two more errors start with a stable code and both mean plan again: `PLAN_SUPERSEDED` (a newer plan exists for the ticket, posted
 or not) and `FORM_CHANGED` (the request form was edited since planning). Dry run does not suppress this demo comment.
+
+## `post_questions`
+
+Arguments: `{"issue_key":"HR-101","contradicts":["start_date"],"other_topic":false}`
+
+Asks the requester on the ticket. The server writes the text. `contradicts` names the form fields that the
+ticket text contradicts: `request_type`, `person_name`, `role`, `start_date`, `end_date` or `upn`. Send
+`other_topic: true` when nobody joins or leaves. The server adds its own questions about the form, so send
+an empty list when a planning tool returned questions. Returns `issue_key`, `already_posted` and
+`questions` (the codes the server added). `NOTHING_TO_ASK` means that the form is complete and nothing was
+named. `FIELD_BLANK` means that a named field has no value. Repeating the same questions adds no comment
+until the form changes or the server writes something else on the ticket. The demo ticket has no
+contradiction, the example only shows the call.
 
 ## `check_approval`
 
@@ -103,6 +117,15 @@ A `simulated` step counts as done only while `mode` is `dry_run`. The server sti
 `NOT_APPROVED`. Polling does not reserve a step. Missing or damaged records are errors, not a
 successful empty history.
 
+## `post_result`
+
+Arguments: `{"plan_id":"<plan_id>"}`
+
+Shows on the ticket where a posted plan stands: every step with its recorded status, the earliest time of a
+step that waits, and why open steps do not run. Returns `issue_key`, `already_posted` and an empty
+`questions`. The same state again adds no comment. A plan that was never posted is refused (`NOT_POSTED`).
+A simulated step is never called done. Use it when a plan is finished, waits for a later day or cannot go on.
+
 See [violation codes](ARCHITECTURE.md#violation-codes) and [audit event fields](ARCHITECTURE.md#data-models).
 Tools return errors separately from their normal response models. Do not parse English messages as
-a scheduling API. There is no rollback, question-posting or result-posting tool yet.
+a scheduling API. Only a code in capitals at the start of a message is stable. There is no rollback tool yet.
