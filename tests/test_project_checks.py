@@ -3,6 +3,8 @@
 
 """The checks the project promises must really run in CI, and over all of the code."""
 
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -37,3 +39,12 @@ def test_ci_runs_the_unsafe_action_gate_after_the_tests() -> None:
     commands = _ci_commands()
     assert GATE in commands
     assert commands.index(GATE) > commands.index("uv run pytest")
+
+
+def test_the_server_does_not_need_the_packages_of_the_agent() -> None:
+    """The group `agent` can be left out, so a hosted server has less code that could go wrong."""
+    code = (
+        "import sys, jml_mcp.infrastructure.container\n"
+        "sys.exit(any(name.split('.')[0] in ('langgraph', 'langsmith') for name in sys.modules))"
+    )
+    assert subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=False).returncode == 0  # noqa: S603
