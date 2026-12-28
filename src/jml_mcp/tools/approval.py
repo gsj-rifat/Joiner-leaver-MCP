@@ -28,6 +28,7 @@ NOT_APPROVED = Violation(
     message="the ticket has no approval for the newest plan posted on it",
 )
 
+_APPROVED = "TICKET_APPROVED: the ticket is already approved, so it takes no new plan"
 _OLD_FORM = "FORM_CHANGED: the request form changed since this plan was made, plan again"
 # A late repeat of an old call must not change what the approver is looking at.
 _SUPERSEDED = "PLAN_SUPERSEDED: there is a newer plan for this ticket. Plan again, post that one"
@@ -66,7 +67,7 @@ async def post_plan(approvals: Approvals, plan_id: str) -> PostedPlan:
         already = shown is not None and shown.plan_id == plan_id
         if not already:
             if ticket.status == approvals.settings.approved_status:
-                raise ToolError("the ticket is already approved, so it takes no new plan")
+                raise ToolError(_APPROVED)
             if await approvals.plans.newest_id(issue_key) != plan_id:
                 raise ToolError(_SUPERSEDED)
             kept_back = await _kept_back(approvals, stored.plan)
