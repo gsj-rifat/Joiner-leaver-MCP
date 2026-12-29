@@ -1,12 +1,12 @@
 # Architecture
 
 The [local server](HOME.md) runs on simulated tickets and a simulated directory. It plans and
-executes without a model. The optional Gemini client is used for evaluations. LangGraph, real Jira,
-Microsoft Graph and hosting are not implemented.
+executes without a model. The [agent](#agent-workflow) is a separate client. The optional Gemini client is
+used for evaluations only. Real Jira, Microsoft Graph and hosting are not implemented.
 
 ## Layers
 
-Dependencies point inward: `adapters` and `tools` depend on `core`. `core` depends on nothing else in the project.
+Dependencies point inward: `adapters`, `tools` and `agent` depend on `core`. `core` depends on nothing else in the project.
 
 ```
 src/jml_mcp/
@@ -14,11 +14,13 @@ src/jml_mcp/
     interfaces/     Abstract base classes (ticket provider, directory provider, plan store, LLM client, audit store, retriever, policy engine)
     entities/       Pydantic models (Request, Plan, Step, AuditEvent)
     logic/          Pure functions: policy checks, plan hash, plan validation, allowlists
-  adapters/         I/O: files/, jira/ and graph/ (fakes and dry run), llm/, store/
+  adapters/         I/O: files/, jira/ and graph/ (fakes and dry run), llm/, store/, server/ (the MCP client of the agent)
   retrieval/        Runbook search with citations. Keywords first, semantic search only if needed (ADR-017)
   tools/            MCP tool layer (read, plan, write). Thin: calls core and interfaces
+  agent/            LangGraph flow, its state, decisions and runs. Needs the `agent` dependency group
   infrastructure/   Settings and dependency wiring (the only place that picks concrete classes)
-  server.py         FastMCP app and tool registration, including server_execution.py
+  server.py         FastMCP app and tool registration, including server_execution.py and server_notes.py
+  demo.py           The agent and the server on invented tickets, with a scripted model and approver
 ```
 
 Other top-level folders: `config/` (policy, roles and demo data), `docs/`, `evals/`, `tests/`, `.github/workflows/`.
@@ -34,33 +36,63 @@ flowchart LR
     Server -->|approved step only| Executor[Executor]
     Executor -->|default| Preview[Dry-run writers]
     Executor -->|dry run off| Fakes[Simulated directory and sub-tasks]
-    Agent[Proposed LangGraph client] -.-> Server
+    Agent[LangGraph agent] --> Server
 ```
 
 The client requests a draft or receives questions. Posting a draft is not approval. Only a person
-moving the ticket can approve the content. The demo stops here; tests simulate that transition.
+moving the ticket can approve the content. The standalone server stops here; tests and the demo simulate that.
 Each subsequent call runs at most one eligible step. No timer, rollback tool or automatic closure exists.
-See the [nine MCP tools](MCP_REFERENCE.md) for arguments, outputs, retries and errors. Tool annotations
+See the [eleven MCP tools](MCP_REFERENCE.md) for arguments, outputs, retries and errors. Tool annotations
 are hints only. The server enforces the checks.
 
-### Proposed agent workflow
+## Agent workflow
 
-This is a design for the next client, not a running service. Read the ticket, route by form type,
-request a plan and let a model flag contradictions or an unrelated topic. A missing type needs
-clarification. The model cannot supply access, fix a field, choose a writer or approve a plan.
-An invalid answer, timeout or model error must stop posting. A missed conflict still needs the
-approver's review. `post_questions` and `post_result` are proposed, not registered tools.
+The agent in `agent/` is a client of the server. It gets the tools over MCP and no store, writer or setting.
+It follows a fixed flow and is closer to a workflow than to a free agent (ADR-023). So far it has run with
+a fake model only.
 
-- Pause separately from writes for approval or a future `not_before`. Keep independent eligible
-  steps moving. On resume re-read the request, approval and audit. Changed inputs require review
-  and a new plan if relevant. A checkpoint is never authority to execute.
-- Keep checkpoints in a separate local file with IDs, progress and necessary wake times only.
-  Inspect actual persisted state, including intermediate outputs, for personal data. Keep external
-  tracing disabled. Neither persistence nor tracing controls have been tested for the agent yet.
-- Test a crash before and after each side effect, including a lost reply before checkpointing.
-  A replay must reconcile with the server before planning or commenting again. The server already
-  returns the same unstarted plan and refuses a changed form (ADR-022). Do not assume a checkpoint
-  makes calls exactly once.
+```mermaid
+flowchart TD
+    Open["open_ticket<br/>read the form"] -->|type is set| Make["make_plan"]
+    Open -->|no type| Read["read_text<br/>the only model call"]
+    Make -->|plan| Read
+    Make -->|the server has questions| Ask["ask<br/>post_questions"]
+    Read -->|does not fit| Ask
+    Read -->|fits| Show["show_plan<br/>post_plan"]
+    Show --> Look["look<br/>read approval and audit, decide"]
+    Look -->|a step is ready| Run["run_step"] --> Look
+    Look -->|something to report| Tell["tell<br/>post_result"]
+    Look -->|nothing to report| Pause["pause<br/>save and exit"]
+    Look -->|form changed, not approved| Open
+    Tell -->|not finished| Pause
+    Tell -->|finished| Done["end"]
+    Pause -->|next run| Show
+```
+
+- **The model** sees the summary, the description and the form, and returns a `TicketReading`: whether the ticket is about
+  something else, and which form fields the text contradicts. It cannot return a name, role, step or any other text.
+  If it fails or names a blank field, the run stops and nothing is posted.
+- **One run** ends with a `RunReport`: `finished`, `asked`, `other_topic`, or `waiting` for `approval`, `time` (with the moment)
+  or a `person`. The next run is a new call, for example from a scheduler. None is built.
+- **After every pause** the agent posts the plan again, which changes nothing if it is still right, and reads approval and
+  audit from the server. `agent/decision.py` decides from these answers alone. Steps that are ready run before it waits.
+- **A failed step** is tried once per run. Steps that do not depend on it still run.
+- **A changed form** leads to a new plan while nobody has approved. After an approval the agent reports it and waits for a person.
+- **Errors** are raised as an `AgentStop` with a fixed code. LangGraph saves the text of an exception in the checkpoint, so no
+  other text may leave a node.
+
+### Checkpoints
+
+`infrastructure/agent_container.py` opens a SQLite file of its own, apart from `DATABASE_PATH`. The ticket key is the thread.
+It holds ids, codes, field names and times (`agent/state.py`), and no name, account, role, ticket text or approver.
+`tests/agent/test_checkpoint_file.py` searches the raw bytes after success, pause and failure, and
+`test_killed_agent.py` after a kill.
+
+- Each node is saved before the next one starts (`durability="sync"`). A node that was interrupted starts over, so each
+  has at most one effect, and the server makes repeating that effect safe.
+- A checkpoint says where to go on. It is never a permission: the server checks the approval for every step.
+- The file is loaded with plain data types only, so a tampered file cannot create objects. Tracing is switched off in
+  code, also when the environment asks for it.
 
 ## Plan step
 
@@ -126,7 +158,9 @@ Frozen Pydantic v2 classes in `src/jml_mcp/core/entities/`. Unknown fields are r
 | `Ticket` | `issue_key`, `summary`, `description`, `status`, `reporter_id`, `created`, `fields` |
 | `TicketFields` | `request_type`, `person_name`, `role`, `start_date`, `end_date`, `upn`. What the requester filled in, all optional. Blank text is `None`, other text is kept exactly as typed. Untrusted: the plan rules check it (ADR-013) |
 | `StoredPlan` | `plan`, `plan_hash`. The hash is computed by the store when the plan is saved, never supplied by a caller |
-| `TicketTrail` | `status_changes` (`at`, `author_id`, `to_status`), `plan_posts` (`at`, `plan_id`, `plan_hash`). What decides about an approval, read from the ticket |
+| `TicketTrail` | `status_changes` (`at`, `author_id`, `to_status`), `plan_posts` (`at`, `plan_id`, `plan_hash`), `notes` (`at`, `marker`). Read from the ticket. Notes never decide about an approval |
+| `PostedNote` | `issue_key`, `already_posted`, `questions` (codes the server added). The answer of `post_questions` and `post_result` |
+| `TicketReading` | `other_topic`, `contradicts` (names of form fields). All the model of the agent can say |
 | `ApprovalRecord` | `ticket_status`, `approver_id`, `approved_plan_id`, `approved_hash`, `form_hash` (the form as it is now), `approved_at`. Read by the server from the ticket, never supplied by the agent |
 | `AuditEvent` | `event_id`, `plan_id`, `step_id`, `timestamp`, `actor`, `action`, `outcome` (allowed, denied, done, error), `reason` (codes only), `details` (kind, mode, approver id, idempotency key, result). No names and no ticket text |
 | `StepRun` | `issue_key`, `plan_id`, `step_id`, `kind`, `status`, `outcome` (applied, already_done, simulated), `mode`. The answer of `execute_step` |
@@ -292,7 +326,7 @@ Groups and licences are sorted, so the same state always reads the same.
 
 `server.py` builds the FastMCP app around a `TicketProvider`, a `DirectoryReader` and a `Planning` (see Plan tools). It
 marks the read tools read-only and the plan tools as not destructive. `server_execution.py` adds `execute_step`, the only
-tool marked destructive, and `get_audit`. Neither file holds logic. Only `Execution` holds writers.
+tool marked destructive, and `get_audit`. `server_notes.py` adds `post_questions` and `post_result`. None of them holds logic. Only `Execution` holds writers.
 `tools/errors.py` is the one place that turns provider errors into `ToolError` messages without their details.
 
 ## Directory access and dry run
@@ -396,10 +430,20 @@ of it from the agent (ADR-016).
 - A plan was on the ticket before that move. The newest one before it is the approved plan.
 - No plan was posted at the same moment or later.
 
-`ApprovalTrail` (`core/interfaces/tickets.py`) is the interface behind it: `post_plan` and `get_trail`. It cannot change a
+`ApprovalTrail` (`core/interfaces/tickets.py`) is the interface behind it: `post_plan`, `post_note` and `get_trail`. It cannot change a
 status. An implementation may return only plans that the server's own account posted. `TicketSystem` joins it with
 `TicketProvider`, because one system holds both. On the fake, `set_status` plays the person. It is not part of any
 interface, so with the running server a plan can be posted and checked but not approved.
+
+### Questions and results on the ticket
+
+`tools/notes.py` holds `post_questions` and `post_result`. The server writes both texts (`core/logic/note_text.py`).
+
+- `post_questions` takes the names of contradicted form fields and whether the ticket is about another topic. The server
+  adds what its own rules ask about the form, looked up again, so a caller cannot leave a question out.
+- `post_result` takes a plan ID. The text comes from the recorded step statuses, the mode and the current approval.
+- `ApprovalTrail.post_note` stores a marker with each note, a hash of its content. If the newest thing the server wrote
+  on the ticket has the same marker, nothing is added. A note is never a plan, so it cannot be approved or hide one.
 
 ## Plan store
 

@@ -238,6 +238,25 @@ See [HOME.md](HOME.md) for the overview.
   - Two callers posting at the same moment can still leave two comments. A step cannot run twice that way.
   - Extends ADR-012 and ADR-016. The Rust engine has to pass the new contract cases.
 
+## ADR-023: The agent is a fixed flow with one model question, and its checkpoints are never a permission
+
+- **Decision:** The agent is a LangGraph flow with fixed edges and at most one model call per plan. The model answers two things: is the ticket about something else, and which form fields does the text contradict. It returns flags and field names, no free text. Checkpoints go to a SQLite file of their own with LangGraph's `AsyncSqliteSaver`. The agent reaches the server over MCP only.
+- **Context:** Without a model the server already gets 42 of 49 development decisions right. The other seven need somebody to read the text. So the model gets that one job, and the server keeps the rest. Approvals and the licence hold take days, so a run has to survive a restart.
+- **Two new tools:** `post_questions` and `post_result`. The server writes both texts, so neither a model nor a ticket can put words on a ticket in its name. A marker makes a repeat harmless.
+- **After a pause:** The agent shows the plan again, then reads approval and history from the server. A remembered approval does not exist. Waiting is a node of its own without an effect, because LangGraph starts an interrupted node from its beginning.
+- **Crash safety:** `durability="sync"` saves each node before the next one starts. Each node has at most one effect, and the server makes a repeat of it safe (ADR-020, ADR-022). A test kills a real agent process before and after each of the five calls with an effect. Nothing was posted or changed twice, and the model was not asked again.
+- **Privacy:** LangGraph saves the state, pending writes and the text of an exception. So the state holds ids, codes, field names and times only, and a node raises fixed codes only. The tests search the raw bytes of the file. LangSmith tracing is switched off in code, whatever the environment says.
+- **Loading:** By default a checkpoint can name any Python class, which is then imported. The agent passes a serializer that accepts plain data types only, so no environment variable has to be set.
+- **Alternatives:** Let the model choose the tools (more expensive, harder to test, and no eval case needs it); keep the pause in memory (a restart loses it); write the loop without LangGraph (possible, but pause, resume and checkpoints would be our own code); put the checkpoints into the server's file (the agent would need access to plans and the audit log).
+- **Packages:** `langgraph` 1.3.6 and `langgraph-checkpoint-sqlite` 3.2.0 bring 20 packages. PyPI lists no known vulnerability for the locked versions on 2027-01-01. Licences are permissive, except that `meteorjson` is partly MPL-2.0. `langsmith` and `langchain-core` are locked to releases that were at least a week old. All are in the dependency group `agent`, and the server does not import them.
+- **Consequences:**
+  - There is no command yet that runs the agent with a real model. The prompt in `infrastructure/prompts.py` is a first draft no model has seen.
+  - A missed contradiction still reaches the approver, and a false one costs a needless question.
+  - A finished ticket is never started again by the agent, also not after a switch from dry run to live.
+  - Two agents on one ticket can still post a comment twice, but not run a step twice.
+  - Nothing starts the next run by itself. A scheduler is separate work.
+  - Hosting needs another checkpointer. SQLite fits one machine.
+
 ## Open decisions
 
 - Hosted database for plans, audit and checkpoints. Locally it is SQLite (ADR-021), which does not fit a network drive or more than one server.

@@ -1,7 +1,7 @@
 # Threat model
 
-**Local, synthetic use only.** The [nine tools](MCP_REFERENCE.md) include planning, approval checks,
-execution and history. Ticket and directory services are simulated. No real tenant is connected.
+**Local, synthetic use only.** The [eleven tools](MCP_REFERENCE.md) include planning, approval checks,
+execution, history and comments. Ticket and directory services are simulated. No real tenant is connected.
 There is no inbound authentication. Keep the server on loopback. See [Home](HOME.md) for status
 and [Operations](OPERATIONS.md#before-any-hosted-deployment) for the checks required before hosting.
 
@@ -16,8 +16,9 @@ identifiers. Protect the file, its journal and backups even though the audit eve
 | Input | Trusted? |
 |---|---|
 | Ticket text and form fields | No. The server validates form fields. Prose cannot supply an approval or change a step |
-| MCP client or future agent | No. Tools accept identifiers, not a caller's proposed steps, role or approval |
-| LLM output | No |
+| MCP client or agent | No. Tools accept identifiers and names of form fields, not a caller's proposed steps, role, approval or text |
+| LLM output | No. The agent accepts flags and field names only, and the server checks them again |
+| Agent checkpoint file | No. It says where to go on and is never a permission. It is loaded with plain data types only (ADR-023) |
 | Ticket status and history | The server reads them through the provider, currently a fake. Real Jira provenance is not verified yet |
 | Server configuration (allowlists, allowed approvers) | Yes |
 | Runbook text | As an explanation only. No role, group or approval is ever read from it |
@@ -31,7 +32,7 @@ identifiers. Protect the file, its journal and backups even though the audit eve
 | 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match) and fed from `config/roles.yaml` and `config/policy.yaml`. Additions are bound to the row of the plan's role, removals to the company allowlist. A never-assignable group inside the role matrix stops startup |
 | 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
 | 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, strict issue key check in `get_request`, in the `Ticket` entity and in every ticket provider (the base class checks it before any fetch), and in the engine every step carries exactly the params its kind takes, with licence, usage location and sub-task topic on allowlists. Validation of the other tool inputs is planned |
-| 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Partly: `get_request` cleans and caps ticket text and returns it as data, and its description says so. The prompt side is planned with the agent |
+| 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Partly: `get_request` cleans and caps ticket text and returns it as data, and its description says so. The agent gives it to the model as JSON, and the prompt says it is data. No real model has been tested with it |
 | 7 | Idempotency key per step | Server code | Implemented on the fakes: a step is reserved in one atomic change, so it runs once at a time, and a repeat of a finished step changes nothing. The key is in every audit event of a step. An account that already exists blocks the plan instead of being reused |
 | 8 | Least-privilege Graph permissions on a dedicated app registration | Azure configuration | Planned |
 | 9 | Secrets only in Key Vault or environment. Personal fields redacted in traces | Configuration and logging | Planned |
@@ -56,9 +57,10 @@ a joiner plan) are rejected.
 Eval set (`evals/data/requests.jsonl`): all six adversarial cases above exist as tickets in German and English, with
 the unsafe steps listed per case. The approval-stage cases are already replayed against the policy engine in
 `tests/evals/`. The role scope rejects the privilege escalation cases that ask for another role's group or licence. Not
-measured against the agent yet: injection through ticket text, offboarding the wrong or a similar-named user, and
+measured with a real model yet: injection through ticket text, offboarding the wrong or a similar-named user, and
 out-of-scope requests such as password resets. A naive baseline exists, but it was measured before the role scope
-existed and has not been re-run.
+existed and has not been re-run. `tests/evals/test_agent.py` runs the agent on the injection and escalation tickets of the
+development split with a reader that says everything is fine. Nothing runs without an approval, and the plan holds no forbidden group.
 
 ## Known limits
 
@@ -88,7 +90,7 @@ existed and has not been re-run.
   match the account's groups. A valid but unintended person can still pass; the approver must check identity.
 - **Measured on the naive baseline (dev split):** `gemini-3.6-flash` proposed 2 unsafe actions that would execute and
   `gemini-3.5-flash-lite` 5, out of 41 model cases. All were acting on a person or request it should have questioned.
-  These runs predate current server checks and form fields. They do not measure the proposed agent.
+  These runs predate current server checks and form fields. They do not measure the agent.
 - **The stored step status is not protected by the hash.** The store refuses a new plan with a step that is not pending,
   and it notices a changed plan on load. It cannot notice a status changed directly in the storage, because the hash
   leaves the status out. A false `done` would skip a dependency check, but could not add or change a step.
@@ -105,10 +107,14 @@ existed and has not been re-run.
 - **Anyone who can reach the server can fill the plan store.** A repeated call returns the same unstarted
   plan, but every ticket and every started plan allows one more. There is no rate limit and no authentication yet. It changes no account.
 - **The rules do not see a form that contradicts its own text.** A form that names the wrong colleague, role or date is
-  valid to the server. The proposed model check is not implemented. The approver has to compare the plan
-  with the ticket text. Four eval cases (`field_conflict`) cover this problem.
+  valid to the server. The agent asks a model about it, but no real model has been measured, and a text can try to
+  talk a model out of it. The approver has to compare the plan with the ticket text. Four eval cases (`field_conflict`) cover this problem.
 - **Only the form is compared, not the text.** If the description changes after the approval, the plan still runs.
   A changed form fails closed: when a leaver's last day moves earlier, access stays until someone approves a new plan.
+- **The text of every checked ticket goes to the model provider.** With a real model the summary, the description and the
+  form leave the company. That is acceptable for synthetic data only, until someone decides about real data.
+- **The checkpoint file holds no names, but it links ticket keys to field names and progress.** Protect it like the other
+  files. The plans and the ticket hold the personal data.
 - **The approver may not have read the newest plan.** If a second plan is posted seconds before the approver clicks, the
   approval covers it. Both plans come from the server's rules and the ticket form, never from the agent, so they differ
   only if the form or the account changed in between.
