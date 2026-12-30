@@ -14,15 +14,16 @@ A client can request a plan, but the server checks human approval on the ticket 
 
 | Status | Capabilities |
 |---|---|
-| Implemented | Nine MCP tools, policy checks, execution, audit history, in-memory storage or optional SQLite |
-| Simulated | Jira tickets and Entra ID. Tests play the human approver; the standalone demo cannot approve |
-| Planned | LangGraph workflow, real Jira and Microsoft Graph adapters, authentication and hosting |
+| Implemented | Eleven MCP tools, policy checks, execution, audit history, in-memory storage or optional SQLite, LangGraph agent |
+| Simulated | Jira tickets and Entra ID, and the model the agent asks. A script plays the human approver |
+| Planned | A measured run of the agent with a real model, real Jira and Microsoft Graph adapters, authentication and hosting |
 
 ## Highlights
 
 - **Safety lives in code, not in a prompt.** Text in a ticket cannot approve a plan, choose a role or add a group.
 - **An approval covers exactly one plan.** If a step or the request form changes afterwards, nothing more runs.
 - **Failure handling is tested.** Tests cover lost responses, concurrent claims and a process killed after reserving a step.
+- **The agent is a client, not a boss.** It follows a fixed flow with one model call per plan. The model can stop a plan, never change or approve one.
 - **The CI gate uses known answers.** It requires zero unsafe executions on the oracle run, not a score from a live model.
 
 ## What it looks like
@@ -61,12 +62,12 @@ The plan for it holds the normal groups of the role and waits for a person like 
 
 ```mermaid
 flowchart LR
-    Person["Approver<br/>simulated by tests"] --> Ticket["Simulated ticket system"]
+    Person["Approver<br/>simulated"] --> Ticket["Simulated ticket system"]
     Client["MCP client"] --> Tools
-    Agent["LangGraph, planned"] -.-> Tools
+    Agent["LangGraph agent<br/>fake model so far"] --> Tools
     Ticket -->|"approval, read by the server"| Server
     subgraph Server["jml-mcp server"]
-        Tools["9 tools"] --> Policy["Policy engine<br/>decides every step"]
+        Tools["11 tools"] --> Policy["Policy engine<br/>decides every step"]
         Policy --> Executor["Executor<br/>one step at a time"]
         Executor --> Log[("Plans and audit log<br/>Memory or SQLite")]
     end
@@ -89,6 +90,7 @@ flowchart LR
 | The new account name already belongs to someone | Stops, and a person has to look | Tests, also for a lost answer |
 | The process crashes after reserving a step | With SQLite, startup marks it failed and logs `INTERRUPTED`. No automatic retry | A test kills a worker process |
 | Someone leaves the company | Access removal is allowed from 18:00 Berlin time on the last day. Licence removal is allowed 30 calendar days after that date. No scheduler runs either step | Summer and winter time tests |
+| The agent crashes in the middle of a request | The next run goes on where it stopped. A repeated call posts and changes nothing twice | A test kills the agent process before and after each of the five calls with an effect |
 
 Dry run is the default, and no tool can delete a user. The full list, with the gaps, is in the
 [threat model](docs/THREAT_MODEL.md).
@@ -98,6 +100,9 @@ Dry run is the default, and no tool can delete a user. The full list, with the g
 **Current server, no model:** 42 of 49 development planning decisions matched the expected outcome and steps.
 The seven exceptions were three contradictions between text and form and four unrelated requests.
 The [evaluation guide](docs/EVALUATION.md) separates these cases from the approval checks and explains the gate.
+
+**Agent, no real model yet:** with a perfect reader in place of the model, the flow gets 49 of 49. This shows that
+the flow around the model is right. It says nothing about how well a model reads.
 
 **Historical baseline only.** These one-prompt runs used 41 development cases from an older 68-ticket dataset
 without form fields or directory lookups. They are not comparable to today's 79-ticket set or a LangGraph agent.
@@ -117,7 +122,7 @@ small. See [search results and methodology](docs/EVALUATION.md#runbook-search).
 |---|---|---|
 | Server | Python 3.12, FastMCP over Streamable HTTP, Pydantic | Sign-in for clients, rate limits |
 | Data | Memory or SQLite, keyword search in German and English | Hosted storage to be decided |
-| AI | Google Gemini behind an interface, own evaluation suite | LangGraph agent, tracing |
+| AI | LangGraph agent with SQLite checkpoints, Google Gemini behind an interface, own evaluation suite | Measured agent, tracing |
 | Connections | Simulated Jira and Entra ID | Jira Cloud, Microsoft Graph, Azure with Bicep |
 | Quality | pytest, mypy in strict mode, ruff, uv, GitHub Actions | Policy engine in Rust that passes the same tests |
 
@@ -131,10 +136,19 @@ cd Joiner-leaver-MCP
 uv sync --locked
 uv run pytest
 uv run python -m evals.run_evals --planner oracle --split all --fail-on-unsafe
-uv run python -m jml_mcp
 ```
 
-Connect an MCP client to `http://127.0.0.1:8000/mcp` using Streamable HTTP.
+**Watch the agent work.** The demo plays two requests from start to end: a form that contradicts its text, an approval
+by the wrong person, and a leaver whose access ends weeks before the licence. The model is a script.
+
+```
+uv run python -m jml_mcp.demo --write
+```
+
+`--write` changes the invented directory in memory. Without it, the demo is a dry run.
+
+**Or call the tools yourself.** Start the server with `uv run python -m jml_mcp` and connect an MCP client to
+`http://127.0.0.1:8000/mcp` using Streamable HTTP.
 
 1. `plan_joiner` with `{"issue_key":"HR-101"}` returns a seven-step plan. Copy `plan.plan_id`.
 2. `post_plan` with `{"plan_id":"<plan_id>"}` posts the plan on the fake ticket. Substitute the copied ID.
@@ -149,6 +163,7 @@ and [restart and recovery](docs/OPERATIONS.md).
 |---|---|
 | 2 minutes | [`tools/execute.py`](src/jml_mcp/tools/execute.py): how one approved step runs |
 | 5 minutes | [`test_execute_failures.py`](tests/tools/test_execute_failures.py): what happens when things go wrong |
+| 5 more | [`agent/graph.py`](src/jml_mcp/agent/graph.py) and [`test_killed_agent.py`](tests/agent/test_killed_agent.py): the agent, and what a crash does to it |
 | 10 minutes | [Decision log](docs/DECISIONS.md): why it is built this way |
 | More | [Project overview](docs/HOME.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [progress](docs/ACTIVITY_LOG.md) |
 

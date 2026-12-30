@@ -4,8 +4,8 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-Next: the [proposed LangGraph client](ARCHITECTURE.md#proposed-agent-workflow) on the simulated
-services. See [Home](HOME.md) for current capabilities and [Evaluation](EVALUATION.md) for the
+Next: measure the [agent](ARCHITECTURE.md#agent-workflow) with a real model on the development and reading
+tickets. This costs money, so it needs a decision first. See [Home](HOME.md) for current capabilities and [Evaluation](EVALUATION.md) for the
 server baseline and the distinction between model results and the oracle gate.
 
 ## Naive baseline, dev split (2026-12-11)
@@ -65,6 +65,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-26 | Server prepared for an agent that pauses and repeats calls: an approval covers one plan ID and the current request form, repeated planning returns the same plan, `get_audit` shows what each step waits for. Golden vector recomputed (ADR-022, 1617 tests) |
 | 2026-12-26 | Only the newest plan of a ticket can be posted (`PLAN_SUPERSEDED`), `get_audit` shows the server's mode. Both gaps came from an outside review (ADR-022, 1628 tests) |
 | 2027-01-01 | 30 reading tickets for the agent, written and frozen before any prompt exists ([EVALUATION.md](EVALUATION.md), 1697 tests). No model has seen them yet |
+| 2027-01-01 | LangGraph agent with a fake model, `post_questions` and `post_result`, checkpoints in their own file, a demo with a scripted approver. Checked by killing the agent process before and after every call with an effect (ADR-023, 1871 tests) |
 
 ## Planned order
 
@@ -73,7 +74,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 3. Naive baseline score recorded in the README results table. (Done for the dev split, two models)
 4. Server skeleton with read tools, Graph mock and dry-run layers (done, on fakes). Real Jira adapter (open, waits for a Jira site).
 5. Plan tools, approval via Jira transition, runbook search with citations. (Done, on fakes. The search is by keyword, ADR-017)
-6. LangGraph agent with checkpointing and approval pause. Tracing, production logging and inbound authentication are separate work.
+6. LangGraph agent with checkpointing and approval pause. (Done with a fake model, ADR-023) Tracing, production logging and inbound authentication are separate work.
 7. Real Graph writes against test users, Bicep, deployment.
 8. Agent evaluation, threat model results and demo. The oracle gate already runs in CI.
 9. Later: Rust policy engine.
@@ -86,7 +87,11 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 - With the Graph adapter: refuse to start with `DRY_RUN=false` against Entra and no `DATABASE_PATH` (ADR-021).
 - Plans in the database hold names and are never deleted. Real people's data needs a retention rule first.
 - The audit log is not tamper-evident against someone with file access. Detecting a rewritten history would need a trusted record outside the file.
-- Nothing tells a person that a form changed after the approval. The step is only refused. The agent should report it on the ticket.
+- The agent reports a form that changed after the approval, but only when it runs. Nothing starts a run by itself.
+- The agent has no command for a real server and a real model. That comes with the paid run and needs a setting for the checkpoint file.
+- The prompt of the agent is a first draft no model has seen. Never tune it on the reading tickets.
+- If a ticket is approved before its plan is posted, the agent waits for a person but cannot say so on the ticket.
+- The kill test of the agent takes 20 to 50 seconds, because every case starts a process that imports LangGraph.
 - The runbooks do not say yet what to do when a form changes after the approval. Operations does.
 - `container.py` is close to the limit of 150 lines. Split it before the next adapter is wired.
 - Nothing starts a leaver plan at the cutoff or removes the licence after the hold period (ADR-018). The ticket has to stay approved until then, or the step is refused.
@@ -97,7 +102,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 - In the evals the plan type is inferred from the first step (`disable_user` first means leaver), because eval cases do not store a type. So a proposal for the wrong type that starts with the right kind is scored by its forbidden steps, not by `KIND_NOT_IN_PLAN_TYPE`. In the server the type will come from the tool (`plan_joiner` or `plan_leaver`).
 - The approval comment is English only, like the questions. What policy keeps back is looked up again when the plan is posted, so it can differ from the answer of `plan_leaver`.
 - Decide before the real Jira adapter: whether posting a plan is allowed while `DRY_RUN` is on. On the fake it is, with a notice in the comment.
-- Nobody can approve on the standalone fake, so the local walkthrough stops at `check_approval`. The tests simulate approval.
+- Nobody can approve on the standalone fake, so the walkthrough of the server stops at `check_approval`. The tests and the demo simulate approval.
 - The Graph adapter must generate the first password, send it and forget it (ADR-019). Two Graph rules in the fake are from memory and unverified: UPN uniqueness ignores case, and a licence needs a usage location first.
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.

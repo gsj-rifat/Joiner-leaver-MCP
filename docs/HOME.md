@@ -7,7 +7,8 @@ It builds plans from ticket fields and directory lookups. A client can request a
 the server decides whether the ticket authorises it. The demo uses synthetic people and systems.
 
 From the repository root, run `uv sync --locked` and then `uv run python -m jml_mcp`.
-The stack is Python 3.12, FastMCP, Pydantic and optional SQLite. No account or model key needed.
+To watch the agent handle two requests, run `uv run python -m jml_mcp.demo --write`.
+The stack is Python 3.12, FastMCP, LangGraph, Pydantic and optional SQLite. No account or model key needed.
 Use `http://127.0.0.1:8000/mcp` locally only. There is no client authentication.
 
 ## Where to start
@@ -16,8 +17,9 @@ Use `http://127.0.0.1:8000/mcp` locally only. There is no client authentication.
 |---|---|
 | Understand the product and see a plan | [README](../README.md) |
 | Run the demo or fix a startup error | [Setup](SETUP.md) |
-| Connect a client and try the nine tools | [MCP reference](MCP_REFERENCE.md) |
+| Connect a client and try the eleven tools | [MCP reference](MCP_REFERENCE.md) |
 | Understand approval, timing and dependencies | [Architecture](ARCHITECTURE.md) |
+| Understand the agent | [Agent workflow](ARCHITECTURE.md#agent-workflow) |
 | Review safeguards and limitations | [Threat model](THREAT_MODEL.md) and [security reporting](../SECURITY.md) |
 | Investigate a step or restore SQLite | [Operations](OPERATIONS.md) |
 | Reproduce scores and understand the CI gate | [Evaluation](EVALUATION.md) |
@@ -26,15 +28,17 @@ Use `http://127.0.0.1:8000/mcp` locally only. There is no client authentication.
 ## Status and roadmap
 
 - **Working locally:** ticket and account reads, bilingual runbook search, planning, posting,
-  approval checks, one-step execution and audit history. Memory is the default. `DATABASE_PATH`
+  approval checks, one-step execution, audit history, and questions and results on the ticket. Memory is the default. `DATABASE_PATH`
   persists plans, step states and events, not the fake ticket history or directory.
-- **Simulated:** Jira and Entra ID. The running demo can post a plan but cannot grant approval.
-  Tests play the human approver. A joiner account starts disabled. Leaver cutoffs restrict
+- **Agent:** a [fixed LangGraph flow](ARCHITECTURE.md#agent-workflow) that plans, asks, waits, executes and
+  reports, with its own checkpoint file. It has run with a fake model only. There is no command yet that
+  runs it against a running server with a real model.
+- **Simulated:** Jira and Entra ID. The standalone server can post a plan but cannot grant approval.
+  Tests and the demo play the human approver. A joiner account starts disabled. Leaver cutoffs restrict
   eligibility; no background job runs steps.
-- **Next:** a [proposed LangGraph workflow](ARCHITECTURE.md#proposed-agent-workflow) with a
-  limited text check, approval pauses and separate checkpoints. No agent is implemented or measured.
+- **Next:** measure how well a real model reads the tickets. This costs money and needs a decision first.
 - **Later:** authenticated clients, rate limits, real Jira and Microsoft Graph adapters, verification,
-  result comments, rollback, tracing and hosting. See [deployment prerequisites](OPERATIONS.md#before-any-hosted-deployment).
+  rollback, tracing and hosting. See [deployment prerequisites](OPERATIONS.md#before-any-hosted-deployment).
 
 Password resets, general ticket triage, a separate approval UI and multi-tenant use are out of scope.
 
@@ -52,7 +56,8 @@ Full list and status: [THREAT_MODEL.md](THREAT_MODEL.md).
 
 | Location | Responsibility |
 |---|---|
-| [Server](../src/jml_mcp/server.py) and [execution registration](../src/jml_mcp/server_execution.py) | MCP tool definitions |
+| [Server](../src/jml_mcp/server.py), [execution](../src/jml_mcp/server_execution.py) and [notes](../src/jml_mcp/server_notes.py) | MCP tool definitions |
+| [Agent](../src/jml_mcp/agent/) and [demo](../src/jml_mcp/demo.py) | The flow, its decisions and its checkpoints. A client of the server |
 | [Tools](../src/jml_mcp/tools/) | Coordinate reads, planning, approvals and execution |
 | [Core](../src/jml_mcp/core/) | Data contracts, interfaces and pure policy logic |
 | [Adapters](../src/jml_mcp/adapters/) | Ticket and directory fakes, file loading, Gemini and storage |
@@ -78,6 +83,7 @@ After editing searchable runbooks, [remeasure retrieval](EVALUATION.md#runbook-s
 
 ## Recent changes
 
+- Added the LangGraph agent with a fake model, `post_questions`, `post_result` and a demo (ADR-023).
 - Approvals now cover one plan and the current request form. Repeated planning is safe (ADR-022).
 - Added runnable tool examples, local recovery steps and an evaluation guide.
 - Added optional SQLite persistence and recovery of interrupted steps (ADR-021).
