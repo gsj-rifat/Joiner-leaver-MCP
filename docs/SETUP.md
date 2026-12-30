@@ -17,6 +17,9 @@ cloud account or `.env` file. See [HOME.md](HOME.md) for the overview.
 uv sync --locked
 ```
 
+This installs the server, the agent and the development tools. The server alone runs without LangGraph:
+`uv sync --locked --no-default-groups`.
+
 ## Verify
 
 ```
@@ -54,6 +57,19 @@ with the code that reads them.
 Company rules are not environment variables. They are in `config/policy.yaml`, among them `time_zone` and `leaver_cutoff`
 (ADR-018). Keep the quotes around the time. The server does not start if a value is missing or cannot be read.
 
+## Watch the agent
+
+```
+uv run python -m jml_mcp.demo
+uv run python -m jml_mcp.demo --write
+```
+
+The demo needs no running server, key or network. It plays two invented requests with the real agent and
+server code. The model is a script, and so are the requester and the approver. The first command is a dry
+run. `--write` changes the invented directory in memory. The checkpoint file is temporary.
+
+There is no setting and no command yet for the agent with a real model.
+
 ## Run the server
 
 ```
@@ -65,7 +81,7 @@ There is no inbound authentication. Connect an MCP client, not a browser expecti
 
 ### First request
 
-1. List the nine tools. Read `get_request` with `{"issue_key":"HR-101"}`. Expect an open joiner ticket.
+1. List the eleven tools. Read `get_request` with `{"issue_key":"HR-101"}`. Expect an open joiner ticket.
 2. Call `plan_joiner` with the same arguments. Copy `plan.plan_id` from the seven-step plan.
 3. Pass `{"plan_id":"<plan_id>"}` with that ID to `post_plan`, then `check_approval`.
    Expect `approved: false`. This is the normal stopping point. The demo has no approval screen.
@@ -92,6 +108,8 @@ For local scoring, optional paid runs and the held-out split, see [Evaluation](E
 | `FORM_CHANGED` | The request form was edited after planning. Follow [these steps](OPERATIONS.md#the-request-form-changed-after-the-approval). |
 | `PLAN_SUPERSEDED` | A newer plan exists for the ticket. Plan again and post the plan that is returned. |
 | A plan from an older version cannot be read | Plans saved before ADR-022 have no form hash. Plan the ticket again. |
+| `TICKET_APPROVED` | The ticket was approved for another plan or before there was one. A person moves it out of Approved, then post the plan. |
+| `No module named langgraph` | Installed without the agent group. Run `uv sync --locked`. |
 | `TOO_EARLY` | Check `not_before` against Berlin time. Nothing runs automatically when that time arrives. |
 | Missing Gemini configuration | Use the offline oracle for verification. Only the optional model run needs credentials. |
 

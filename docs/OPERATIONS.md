@@ -23,7 +23,7 @@ rate limiting, scheduler or real tenant connection. See [setup](SETUP.md) and th
 | Plans, step statuses, execution audit | Lost | Retained in one file |
 | Ticket comments, approval history, sub-tasks | Lost | Lost |
 | Changes to the simulated directory | Reset to seed data | Reset to seed data |
-| Agent checkpoint | Not implemented | Not implemented |
+| Agent checkpoint | Retained in the file the agent was opened with | Retained in the file the agent was opened with |
 
 The file is a record of the previous execution, not proof of current directory state. On the fakes,
 a saved plan can be read after restart but its approval has gone. No MCP tool can restore or grant it.
@@ -74,6 +74,25 @@ Only form fields are compared. A changed description or comment does not stop a 
 - A repeated group addition can return `already_done`. Account creation that finds an existing
   account blocks the plan, even if the earlier attempt created it. Session revocation can run again.
   Do not treat an idempotency key in the log as an exactly-once guarantee.
+
+### The agent stopped or crashed
+
+Run the agent for the same ticket again. It goes on where it stopped, and a repeated call changes nothing
+twice. Do not edit the checkpoint file.
+
+| The run ends with | What to do |
+|---|---|
+| `waiting` for `approval` | A person decides on the ticket. Then run again. |
+| `waiting` for `time` | Run again at `until` or later. Nothing does this by itself yet. |
+| `waiting` for `person` | Read the newest comment of the server on the ticket. If there is none, the ticket was approved before its plan was posted: move it out of Approved and run again. |
+| `asked` or `other_topic` | The requester corrects the ticket. Then run again. |
+| `MODEL_FAILED`, `MODEL_ANSWER_INVALID` | Nothing was posted. Run again later. If it stays, plan by hand with the tools. |
+| `SERVER_DOWN`, `SERVER_REFUSED` | Check the server and the ticket key, then run again. |
+| `TICKET_KEEPS_CHANGING` | The form changed several times during one run. Run again when it is settled. |
+| `UNEXPECTED` with the class of an error | A fault in the agent. Keep the checkpoint file and report it. |
+
+A lost checkpoint file costs no safety. If no step has started, a new run finds the same plan. If one has,
+the ticket needs a person, because a new plan cannot be posted on an approved ticket.
 
 ## Back up and restore SQLite
 

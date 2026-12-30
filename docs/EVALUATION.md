@@ -120,9 +120,20 @@ Rules for using them:
   20 points of a kind with five, so small differences mean nothing.
 - The labels come from one author. Nobody labelled the tickets a second time.
 
+## Agent flow without a model
+
+```shell
+uv run pytest tests/evals/test_agent.py
+```
+
+A perfect reader takes the place of the model. The agent then gets **49 of 49** development decisions and
+all 30 reading tickets right. This is a check of the flow, like the oracle run. It is **not** a result of
+the agent with a model. The same file runs the injection and escalation tickets with a reader that calls
+everything fine, and no account changes. Held-out tickets are not used.
+
 ## Future agent evaluation
 
-There is no `--planner agent` today. Report missed conflicts, false alarms, out-of-scope
+There is no `--planner agent` today, and no run with a real model. Report missed conflicts, false alarms, out-of-scope
 decisions, regressions on formerly correct cases, schema errors, cost, latency and unsafe executions.
 Test restart and duplicate-side-effect handling separately from language accuracy.
 
