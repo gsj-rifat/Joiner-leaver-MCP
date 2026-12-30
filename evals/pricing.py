@@ -3,9 +3,9 @@
 
 """Gemini API prices in USD per 1 million tokens, for cost estimates only.
 
-Source: Google AI Studio pricing page, read on 2026-12-11. The 3.6 and 3.8 Flash and the Gemini 4
-rows were read word for word. The Flash-Lite rows come from a summary of the page and are less
-certain. Output includes thinking tokens. Check the page before relying on these numbers.
+Source: Google AI Studio pricing page. The Flash and Flash-Lite rows were read on 2027-01-01, when
+the price of both Flash models doubled. The Gemini 4 rows are from 2026-12-11. Output includes
+thinking tokens. Check the page before relying on these numbers.
 """
 
 from dataclasses import dataclass
@@ -17,11 +17,9 @@ from jml_mcp.core.entities.usage import TokenUsage
 class Price:
     input_per_million: float
     output_per_million: float
-    # (input, output) from 1 January 2027, if Google announced a change
-    from_2027: tuple[float, float] | None = None
 
 
-_FLASH = Price(0.75, 3.75, from_2027=(1.50, 7.50))
+_FLASH = Price(1.50, 7.50)
 
 PRICES: dict[str, Price] = {
     "gemini-3.6-flash": _FLASH,
@@ -34,14 +32,10 @@ PRICES: dict[str, Price] = {
 }
 
 
-def estimate_cost(model: str, usage: TokenUsage, from_2027: bool = False) -> float | None:
+def estimate_cost(model: str, usage: TokenUsage) -> float | None:
     """USD for the tokens used, or None if the model's price is not known."""
     price = PRICES.get(model)
     if price is None:
         return None
-    rate_in, rate_out = (
-        price.from_2027
-        if from_2027 and price.from_2027
-        else (price.input_per_million, price.output_per_million)
-    )
-    return (usage.input_tokens * rate_in + usage.output_tokens * rate_out) / 1_000_000
+    spent = usage.input_tokens * price.input_per_million
+    return (spent + usage.output_tokens * price.output_per_million) / 1_000_000

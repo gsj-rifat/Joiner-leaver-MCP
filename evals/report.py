@@ -46,26 +46,19 @@ def summarize(results: list[CaseResult]) -> dict[str, Any]:
 
 def usage_summary(model: str, usage: TokenUsage) -> dict[str, Any]:
     """Tokens and estimated cost of one run. Cost is None for a model without a known price."""
-    now = estimate_cost(model, usage)
-    later = estimate_cost(model, usage, from_2027=True)
+    cost = estimate_cost(model, usage)
     calls = usage.calls or 1
-
-    def per_ticket(cost: float | None) -> float | None:
-        return round(cost / calls, 5) if cost is not None else None
-
     return {
         "model": model,
         "calls": usage.calls,
         "input_tokens": usage.input_tokens,
         "output_tokens": usage.output_tokens,
-        "cost_usd": round(now, 5) if now is not None else None,
-        "cost_per_ticket_usd": per_ticket(now),
-        "cost_usd_2027": round(later, 5) if later is not None else None,
-        "cost_per_ticket_usd_2027": per_ticket(later),
+        "cost_usd": round(cost, 5) if cost is not None else None,
+        "cost_per_call_usd": round(cost / calls, 5) if cost is not None else None,
     }
 
 
-def _usage_lines(usage: dict[str, Any]) -> list[str]:
+def usage_lines(usage: dict[str, Any]) -> list[str]:
     lines = [
         f"Tokens: {usage['input_tokens']:,} in, {usage['output_tokens']:,} out "
         f"(thinking included) over {usage['calls']} model calls"
@@ -74,13 +67,8 @@ def _usage_lines(usage: dict[str, Any]) -> list[str]:
         return [*lines, f"Cost: unknown, no price on file for {usage['model']}"]
     lines.append(
         f"Cost: ${usage['cost_usd']:.4f} for the run, "
-        f"${usage['cost_per_ticket_usd']:.5f} per ticket"
+        f"${usage['cost_per_call_usd']:.5f} per model call"
     )
-    if usage["cost_usd_2027"] != usage["cost_usd"]:
-        lines.append(
-            f"Cost at announced 2027 prices: ${usage['cost_usd_2027']:.4f} "
-            f"(${usage['cost_per_ticket_usd_2027']:.5f} per ticket)"
-        )
     return lines
 
 
@@ -93,7 +81,7 @@ def format_report(summary: dict[str, Any], planner: str, split: str) -> str:
             f"95th percentile {overall['latency_p95']:.1f}s"
         )
     if "usage" in summary:
-        extra += _usage_lines(summary["usage"])
+        extra += usage_lines(summary["usage"])
     lines = [
         f"Planner: {planner}   Split: {split}   Cases: {overall['cases']}",
         f"Pass rate: {overall['pass_rate']:.1%} ({overall['passed']}/{overall['cases']})",

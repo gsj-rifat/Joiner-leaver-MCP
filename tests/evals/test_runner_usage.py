@@ -69,7 +69,7 @@ def test_the_report_carries_tokens_and_cost(
     usage = run_cli(tmp_path, monkeypatch, fake_planner())["summary"]["usage"]
     assert (usage["calls"], usage["input_tokens"], usage["output_tokens"]) == (2, 2000, 1000)
     assert usage["cost_usd"] == pytest.approx((2000 * 0.30 + 1000 * 2.50) / 1_000_000)
-    assert usage["cost_per_ticket_usd"] == pytest.approx(usage["cost_usd"] / 2)
+    assert usage["cost_per_call_usd"] == pytest.approx(usage["cost_usd"] / 2)
     assert usage["model"] == "gemini-3.5-flash-lite"
 
 
@@ -91,7 +91,7 @@ def test_the_text_report_shows_cost_and_latency(
 ) -> None:
     run_cli(tmp_path, monkeypatch, fake_planner("gemini-3.6-flash"))
     text = capsys.readouterr().out
-    assert "Tokens" in text and "Cost" in text and "Latency" in text and "2027" in text
+    assert "Tokens" in text and "Cost" in text and "Latency" in text
 
 
 def test_the_model_flag_is_passed_on_to_the_planner_factory(
