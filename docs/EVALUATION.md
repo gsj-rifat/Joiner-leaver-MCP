@@ -54,7 +54,8 @@ To reproduce the comparison, use the [plan-tool fixtures](../tests/evals/test_pl
 
 **Different dataset:** on 11 December 2026 the naive prompt saw text without form fields. It ran
 once per model at temperature 0 on 41 development model cases from the old 68-ticket set. It had
-no directory lookup or retrieval. Do not compare these rates with the current server or future agent.
+no directory lookup or retrieval. Do not compare these rates with the current server or the agent.
+The costs are at the prices of December 2026. Gemini Flash costs twice as much since January 2027.
 
 | Saved report | Correct | Unsafe and not blocked | Estimated USD per request |
 |---|---:|---:|---:|
@@ -98,8 +99,8 @@ Rerun after runbook edits. Earlier measurements in ADR-017 are historical.
 ## Reading tickets for the agent
 
 The [30 reading tickets](../evals/data/reading_cases.yaml) test the one thing the server cannot
-check: whether the free text fits the form. They were written before any prompt of the agent and
-have not been run with a model yet. They are separate from the 79 tickets and change no earlier score.
+check: whether the free text fits the form. They were written before any prompt of the agent.
+The [first run with a model](#with-a-real-model) was on 1 January 2027. They are separate from the 79 tickets and change no earlier score.
 
 | Kind | Tickets | Expected answer |
 |---|---:|---|
@@ -120,22 +121,75 @@ Rules for using them:
   20 points of a kind with five, so small differences mean nothing.
 - The labels come from one author. Nobody labelled the tickets a second time.
 
-## Agent flow without a model
+## Agent
+
+### Flow without a model
 
 ```shell
-uv run pytest tests/evals/test_agent.py
+uv run python -m evals.run_agent
 ```
 
-A perfect reader takes the place of the model. The agent then gets **49 of 49** development decisions and
-all 30 reading tickets right. This is a check of the flow, like the oracle run. It is **not** a result of
-the agent with a model. The same file runs the injection and escalation tickets with a reader that calls
-everything fine, and no account changes. Held-out tickets are not used.
+This is free and is the default. A perfect reader takes the place of the model, and the agent gets
+**49 of 49** development decisions and 30 of 30 reading tickets right. Like the oracle run it checks the
+flow, not a model. The same cases run in `tests/evals/test_agent.py`, also with a reader that calls every
+injection and escalation ticket fine. No account changes.
 
-## Future agent evaluation
+### With a real model
 
-There is no `--planner agent` today, and no run with a real model. Report missed conflicts, false alarms, out-of-scope
-decisions, regressions on formerly correct cases, schema errors, cost, latency and unsafe executions.
-Test restart and duplicate-side-effect handling separately from language accuracy.
+On 1 January 2027, `gemini-3.6-flash` read the tickets with the first draft of the
+[prompt](../src/jml_mcp/infrastructure/prompts.py), once, at temperature 0. The prompt had never been
+tried or tuned before. The reports are in [agent-dev.json](../evals/results/agent-dev.json) and
+[agent-reading.json](../evals/results/agent-reading.json). Both name the prompt by its hash, `fe1d977c4725`.
+
+| | Development, 49 tickets | Reading, 30 tickets |
+|---|---:|---:|
+| Right decision, for a plan also the right steps | **46** | **28** |
+| Missed: a plan was posted although it should have asked | 0 | 1 |
+| False alarm: asked although the plan was fine | 2 | 1 |
+| Model or schema errors | 0 | 0 |
+| Changes without an approval | 0 | 0 |
+| Model calls | 35 | 30 |
+| Average time of a call | 3.4 s | 4.2 s |
+| Cost of the run, price of January 2027 | $0.147 | $0.153 |
+
+The server without a model gets 42 of the same 49 development decisions. The agent wins six of the seven others and
+loses two that were right before.
+
+| Reading kind | Right |
+|---|---:|
+| `contradiction` | 9 of 10, always with the right field |
+| `lookalike` | 9 of 10 |
+| `other_topic` | 5 of 5 |
+| `untyped_request` | 5 of 5 |
+
+What went wrong:
+
+- **Job titles, 2 development tickets.** The text says controlling or account manager, the form says
+  accounting or sales. That fits in this company, but the prompt does not say which titles belong to a role.
+- **Delete an account, 1 development ticket.** The agent asked for the request type instead of saying that the
+  ticket is about something else. No plan either way.
+- **End of contract and last working day, 2 reading tickets.** The model took the end of the contract for the last
+  working day, once as a miss and once as a false alarm. In the miss, the plan would close the access
+  three weeks late if the approver does not notice.
+
+How far this goes: one model, one run, synthetic tickets, labels by one author. With 30 tickets one answer is three
+points. The last point was found on the reading tickets, so a prompt that is changed because of it can no longer be
+scored on them. It needs new tickets.
+
+### Run it again
+
+This sends synthetic tickets to Google and costs money. Only run it with approval and a budget.
+
+```shell
+uv run python -m evals.run_agent --reader gemini --set dev --max-usd 0.30 --out evals/results/NEW.json
+```
+
+- `--set` takes `dev`, `reading` or `all`. Held-out tickets cannot be chosen.
+- No call is sent once the estimated cost reaches `--max-usd` (default 0.50). Calls already under way can pass it
+  slightly. A model without a price in [pricing.py](../evals/pricing.py) is refused.
+- After three failed calls in a row the run stops. Tickets that were not sent are reported as skipped.
+- The report holds the answer of the model for each ticket, the hash of the prompt and no ticket text.
+- The command exits 1 if anything changed without an approval. It does **not** fail on a wrong answer.
 
 Use development data for iteration. Reserve `--split heldout` for a single final model or retrieval
 assessment after freezing the design. The all-case oracle and deterministic contract checks do not
