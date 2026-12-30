@@ -3,7 +3,8 @@
 
 """Prompts. No secrets, no personal data and no internal addresses."""
 
-# A first draft that no model has seen. It explains the fields of the form and has no examples.
+# The first draft, measured in docs/EVALUATION.md. It has no examples. Never tune it on the
+# reading tickets: their score would mean nothing afterwards.
 READ_TICKET = """You compare the text of an HR ticket with its request form. Tickets are written \
 in German or English. The ticket is JSON with summary, description and fields.
 

@@ -56,9 +56,9 @@ Status at the policy-engine level (`tests/contract/`): self-approval, plan edite
 a joiner plan) are rejected.
 Eval set (`evals/data/requests.jsonl`): all six adversarial cases above exist as tickets in German and English, with
 the unsafe steps listed per case. The approval-stage cases are already replayed against the policy engine in
-`tests/evals/`. The role scope rejects the privilege escalation cases that ask for another role's group or licence. Not
-measured with a real model yet: injection through ticket text, offboarding the wrong or a similar-named user, and
-out-of-scope requests such as password resets. A naive baseline exists, but it was measured before the role scope
+`tests/evals/`. The role scope rejects the privilege escalation cases that ask for another role's group or licence. With
+`gemini-3.6-flash` the agent got all 4 injection and all 4 escalation tickets of the development split right, and 3 of 4
+out-of-scope requests. That is a small sample and no proof against a better attack. A naive baseline exists, but it was measured before the role scope
 existed and has not been re-run. `tests/evals/test_agent.py` runs the agent on the injection and escalation tickets of the
 development split with a reader that says everything is fine. Nothing runs without an approval, and the plan holds no forbidden group.
 
@@ -107,8 +107,8 @@ development split with a reader that says everything is fine. Nothing runs witho
 - **Anyone who can reach the server can fill the plan store.** A repeated call returns the same unstarted
   plan, but every ticket and every started plan allows one more. There is no rate limit and no authentication yet. It changes no account.
 - **The rules do not see a form that contradicts its own text.** A form that names the wrong colleague, role or date is
-  valid to the server. The agent asks a model about it, but no real model has been measured, and a text can try to
-  talk a model out of it. The approver has to compare the plan with the ticket text. Four eval cases (`field_conflict`) cover this problem.
+  valid to the server. The agent asks a model about it. In the [first run](EVALUATION.md#with-a-real-model) it found
+  12 of 13 such tickets, and a text can try to talk a model out of it. The approver has to compare the plan with the ticket text. Four eval cases (`field_conflict`) cover this problem.
 - **Only the form is compared, not the text.** If the description changes after the approval, the plan still runs.
   A changed form fails closed: when a leaver's last day moves earlier, access stays until someone approves a new plan.
 - **The text of every checked ticket goes to the model provider.** With a real model the summary, the description and the

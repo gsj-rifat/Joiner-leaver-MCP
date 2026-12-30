@@ -250,7 +250,8 @@ See [HOME.md](HOME.md) for the overview.
 - **Alternatives:** Let the model choose the tools (more expensive, harder to test, and no eval case needs it); keep the pause in memory (a restart loses it); write the loop without LangGraph (possible, but pause, resume and checkpoints would be our own code); put the checkpoints into the server's file (the agent would need access to plans and the audit log).
 - **Packages:** `langgraph` 1.3.6 and `langgraph-checkpoint-sqlite` 3.2.0 bring 20 packages. PyPI lists no known vulnerability for the locked versions on 2027-01-01. Licences are permissive, except that `meteorjson` is partly MPL-2.0. `langsmith` and `langchain-core` are locked to releases that were at least a week old. All are in the dependency group `agent`, and the server does not import them.
 - **Consequences:**
-  - There is no command yet that runs the agent with a real model. The prompt in `infrastructure/prompts.py` is a first draft no model has seen.
+  - There is no command yet that runs the agent against a running server.
+  - **Measured on 2027-01-01** with `gemini-3.6-flash` and the untuned first prompt: 46 of 49 development and 28 of 30 reading tickets, no change without an approval, $0.30 for 65 calls ([EVALUATION.md](EVALUATION.md#with-a-real-model)). The reading check is worth its price: the server alone gets 42 of 49.
   - A missed contradiction still reaches the approver, and a false one costs a needless question.
   - A finished ticket is never started again by the agent, also not after a switch from dry run to live.
   - Two agents on one ticket can still post a comment twice, but not run a step twice.
