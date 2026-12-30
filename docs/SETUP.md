@@ -68,7 +68,8 @@ The demo needs no running server, key or network. It plays two invented requests
 server code. The model is a script, and so are the requester and the approver. The first command is a dry
 run. `--write` changes the invented directory in memory. The checkpoint file is temporary.
 
-There is no setting and no command yet for the agent with a real model.
+To measure the agent with a real model, see [Evaluation](EVALUATION.md#run-it-again). There is no command
+yet that runs it against a running server.
 
 ## Run the server
 
@@ -121,7 +122,7 @@ None is required for the local server. There is no supported live Jira or Graph 
 |---|---|---|
 | Jira Cloud | Requests, approvals, audit comments | Not set up |
 | Microsoft Entra ID and Graph | Identity backend (test tenant, test users only) | Not set up |
-| Google Gemini API | Optional naive evaluation (ADR-008) | Implemented, requires personal configuration and incurs usage charges |
+| Google Gemini API | Optional, to measure the agent or the naive prompt (ADR-008) | Implemented, requires personal configuration and incurs usage charges |
 | Langfuse | Tracing and cost per request | Not set up |
 | Azure (Container Apps, Key Vault) | Hosting | Not set up |
 

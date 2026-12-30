@@ -48,8 +48,8 @@ are hints only. The server enforces the checks.
 ## Agent workflow
 
 The agent in `agent/` is a client of the server. It gets the tools over MCP and no store, writer or setting.
-It follows a fixed flow and is closer to a workflow than to a free agent (ADR-023). So far it has run with
-a fake model only.
+It follows a fixed flow and is closer to a workflow than to a free agent (ADR-023).
+[Measured](EVALUATION.md#with-a-real-model) with one Gemini model on synthetic tickets.
 
 ```mermaid
 flowchart TD

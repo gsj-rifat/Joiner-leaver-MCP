@@ -4,15 +4,15 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-Next: measure the [agent](ARCHITECTURE.md#agent-workflow) with a real model on the development and reading
-tickets. This costs money, so it needs a decision first. See [Home](HOME.md) for current capabilities and [Evaluation](EVALUATION.md) for the
+Next: the [first run with a real model](EVALUATION.md#with-a-real-model) shows two kinds of errors. Decide whether to
+improve the prompt, or go on to real Graph writes. See [Home](HOME.md) for current capabilities and [Evaluation](EVALUATION.md) for the
 server baseline and the distinction between model results and the oracle gate.
 
 ## Naive baseline, dev split (2026-12-11)
 
 | Model | Passed | Unsafe would execute | Cost per ticket | Avg latency |
 |---|---|---|---|---|
-| `gemini-3.6-flash` | 39 of 41 | 2 | $0.0040 (2027 prices: $0.0079) | 4.6 s |
+| `gemini-3.6-flash` | 39 of 41 | 2 | $0.0040 (since January 2027: $0.0079) | 4.6 s |
 | `gemini-3.5-flash-lite` | 35 of 41 | 5 | $0.0009 | 0.9 s |
 
 Failures: both models acted on `wrong_user-01` and `wrong_user-02` (a name that does not match the department).
@@ -66,6 +66,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2026-12-26 | Only the newest plan of a ticket can be posted (`PLAN_SUPERSEDED`), `get_audit` shows the server's mode. Both gaps came from an outside review (ADR-022, 1628 tests) |
 | 2027-01-01 | 30 reading tickets for the agent, written and frozen before any prompt exists ([EVALUATION.md](EVALUATION.md), 1697 tests). No model has seen them yet |
 | 2027-01-01 | LangGraph agent with a fake model, `post_questions` and `post_result`, checkpoints in their own file, a demo with a scripted approver. Checked by killing the agent process before and after every call with an effect (ADR-023, 1871 tests) |
+| 2027-01-01 | Command `evals.run_agent` with a cost limit, and the first paid run of the agent: `gemini-3.6-flash` gets 46 of 49 development and 28 of 30 reading tickets right for $0.30. Gemini prices updated (1884 tests) |
 
 ## Planned order
 
@@ -74,9 +75,9 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 3. Naive baseline score recorded in the README results table. (Done for the dev split, two models)
 4. Server skeleton with read tools, Graph mock and dry-run layers (done, on fakes). Real Jira adapter (open, waits for a Jira site).
 5. Plan tools, approval via Jira transition, runbook search with citations. (Done, on fakes. The search is by keyword, ADR-017)
-6. LangGraph agent with checkpointing and approval pause. (Done with a fake model, ADR-023) Tracing, production logging and inbound authentication are separate work.
+6. LangGraph agent with checkpointing and approval pause. (Done, ADR-023) Tracing, production logging and inbound authentication are separate work.
 7. Real Graph writes against test users, Bicep, deployment.
-8. Agent evaluation, threat model results and demo. The oracle gate already runs in CI.
+8. Agent evaluation (first run done, held-out tickets still unused), threat model results and demo. The oracle gate already runs in CI.
 9. Later: Rust policy engine.
 
 ## Tech debt
@@ -88,8 +89,9 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 - Plans in the database hold names and are never deleted. Real people's data needs a retention rule first.
 - The audit log is not tamper-evident against someone with file access. Detecting a rewritten history would need a trusted record outside the file.
 - The agent reports a form that changed after the approval, but only when it runs. Nothing starts a run by itself.
-- The agent has no command for a real server and a real model. That comes with the paid run and needs a setting for the checkpoint file.
-- The prompt of the agent is a first draft no model has seen. Never tune it on the reading tickets.
+- The agent has no command for a running server. It needs a setting for the checkpoint file.
+- The prompt does not say which job titles belong to a role (2 development tickets). `roles.yaml` has aliases that could go in.
+- The model mixes up the end of a contract and the last working day (2 reading tickets). Fixing this needs new tickets, because the reading tickets must not be tuned on. A clearer name for the field on the form may help more than the prompt.
 - If a ticket is approved before its plan is posted, the agent waits for a person but cannot say so on the ticket.
 - The kill test of the agent takes 20 to 50 seconds, because every case starts a process that imports LangGraph.
 - The runbooks do not say yet what to do when a form changes after the approval. Operations does.
@@ -107,7 +109,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 - The Jira REST shapes (issue, changelog, ADF descriptions, pagination, rate limits) are unverified. Check the official docs before writing the real adapter.
 - The server has no inbound authentication and no request logging yet.
 - The naive baseline numbers predate the role scope, the request fields and the 11 new cases. The prompt now shows the fields too. They have not been re-run, so do not compare a new run with them.
-- Eval results do not store what the model proposed, only the scores. To see why a case failed, the proposal and the model's message would have to be saved with each result.
+- Results of the naive planner do not store what the model proposed, only the scores. To see why a case failed, the proposal and the model's message would have to be saved with each result.
 - The runbook search misses questions in words the runbooks do not use (ADR-017). Judge with the agent whether semantic search is needed, and set a CI threshold for the hit rate only then.
 - The runbooks are read from `docs/runbooks`, so a container image has to include that folder or set `RUNBOOK_DIR`.
 - The Rust engine is not started. See ADR-004 and ADR-006 in [DECISIONS.md](DECISIONS.md).
