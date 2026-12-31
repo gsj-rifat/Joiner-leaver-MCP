@@ -15,9 +15,10 @@ from jml_mcp.agent.graph import build_graph
 from jml_mcp.agent.nodes import Nodes
 from jml_mcp.agent.reader import TicketReader
 from jml_mcp.agent.run import TicketAgent
+from jml_mcp.core.entities.config import RoleMatrix
 from jml_mcp.core.interfaces.llm import LLMClient
 from jml_mcp.core.interfaces.request_server import RequestServer
-from jml_mcp.infrastructure.prompts import READ_TICKET
+from jml_mcp.infrastructure.prompts import read_ticket_prompt
 
 
 def checkpoint_serializer() -> JsonPlusSerializer:
@@ -27,9 +28,11 @@ def checkpoint_serializer() -> JsonPlusSerializer:
 
 @asynccontextmanager
 async def open_agent(
-    server: RequestServer, llm: LLMClient, checkpoints: Path
+    server: RequestServer, llm: LLMClient, checkpoints: Path, roles: RoleMatrix
 ) -> AsyncIterator[TicketAgent]:
-    """Checkpoints get a file of their own, apart from the plans and the audit log."""
+    """Checkpoints get a file of their own, apart from the plans and the audit log. Of the roles
+    only the names are used, for the prompt."""
+    reader = TicketReader(llm, read_ticket_prompt(roles))
     async with aiosqlite.connect(checkpoints) as connection:
         saver = AsyncSqliteSaver(connection, serde=checkpoint_serializer())
-        yield TicketAgent(build_graph(Nodes(server, TicketReader(llm, READ_TICKET)), saver))
+        yield TicketAgent(build_graph(Nodes(server, reader), saver))
