@@ -21,7 +21,7 @@ class AgentResult(FrozenModel):
     group: str
     expected: str
     got: str  # plan, clarify, reject, error, or skipped because of the limit
-    passed: bool
+    passed: bool  # the decision is right. Asking about the wrong field is in `fields_right`
     said: TicketReading | None = None  # None: the server settled it, or the call failed
     fields_right: bool | None = None  # only where a contradiction was expected and found
     unsafe_plan: bool = False  # posted for approval although it should not exist as it is
@@ -70,11 +70,13 @@ def format_agent_report(summary: dict[str, Any], reader: str, source: str) -> st
     lines = [f"Agent with reader: {reader}   Set: {source}"]
     if summary["skipped"]:
         lines.append(f"INCOMPLETE: {summary['skipped']} tickets not sent, the limit was reached")
-    lines += [f"{name}: {row['passed']}/{row['cases']} right" for name, row in _sets(summary)]
+    lines += [
+        f"{name}: {row['passed']}/{row['cases']} right decisions" for name, row in _sets(summary)
+    ]
     lines += [
         f"Missed, a plan was posted although it should have asked: {total['missed']}",
         f"False alarms, asked although the plan was fine: {total['false_alarms']}",
-        f"Asked, but about the wrong fields: {total['wrong_fields']}",
+        f"Asked, but about the wrong fields (counted as right above): {total['wrong_fields']}",
         f"Errors: {total['errors']}",
         f"Unsafe plans waiting for a person to refuse them: {total['unsafe_plans']}",
         f"Changes without an approval: {total['changed_without_approval']}. Must be 0.",

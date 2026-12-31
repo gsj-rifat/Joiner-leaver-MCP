@@ -31,7 +31,7 @@ from jml_mcp.core.interfaces.llm import LLMClient
 from jml_mcp.core.logic.settings_builder import ConfigError
 from jml_mcp.infrastructure.config import Settings
 from jml_mcp.infrastructure.container import build_llm_client
-from jml_mcp.infrastructure.prompts import READ_TICKET
+from jml_mcp.infrastructure.prompts import read_ticket_prompt
 
 type ReaderFor = Callable[[AgentCase], MeteredClient]
 FREE_MODEL = "gemini-3.6-flash"  # only a price for the meter, the scripted reader has no tokens
@@ -58,7 +58,7 @@ async def evaluate_agent(
                     "got": SKIPPED if reader.refused else "error",
                     "passed": False,
                     "error": f"{stop}: {reader.error}" if reader.error else str(stop),
-                    "changed_without_approval": await office.changed(None),
+                    "changed_without_approval": await office.changed(),
                 }
             else:
                 facts |= {
@@ -125,9 +125,10 @@ def main(argv: list[str] | None = None) -> int:
 def _save(
     path: Path, facts: dict[str, Any], summary: dict[str, Any], results: list[AgentResult]
 ) -> None:
+    prompt = read_ticket_prompt(default_context().matrix)
     payload = facts | {
         "measured_on": datetime.now(UTC).date().isoformat(),
-        "prompt_sha256": hashlib.sha256(READ_TICKET.encode("utf-8")).hexdigest(),
+        "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
         "summary": summary,
         "results": [result.model_dump(mode="json") for result in results],
     }

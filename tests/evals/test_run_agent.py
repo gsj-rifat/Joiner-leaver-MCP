@@ -11,6 +11,7 @@ import pytest
 
 from evals import run_agent
 from evals.agent_cases import AgentCase, load_agent_cases
+from evals.agent_office import AgentOffice
 from evals.agent_scoring import AgentResult, format_agent_report, summarize_agent
 from evals.metered import Limit, MeteredClient
 from evals.reading import load_reading_cases
@@ -60,7 +61,34 @@ async def test_asking_about_the_wrong_field_is_reported() -> None:
     wrong = TicketReading(other_topic=False, contradicts=(FormField.PERSON_NAME,))
     case = next(c for c in _group("contradiction") if c.contradicts == (FormField.ROLE,))
     (result,) = await _measure([case], FakeLLMClient(lambda *_: wrong))
+    # The decision to ask was right, so it passes. The report has to say that the question is not.
     assert result.passed and result.fields_right is False and result.said == wrong
+    text = format_agent_report(summarize_agent([result]), "x", "reading")
+    assert "about the wrong fields (counted as right above): 1" in text
+
+
+async def test_a_change_in_a_run_that_fails_is_still_reported() -> None:
+    """A failed run has no plan id, so the check must not need one."""
+    cases = _group("lookalike")[:1]
+
+    class Meddling(MeteredClient):
+        async def generate(self, system: str, user: str, schema: Any) -> Any:
+            await offices[0].directory.create_user("nobody.new@test.example.com", "Nobody New")
+            raise LLMError("x")
+
+    offices: list[Any] = []
+
+    def office(*args: Any) -> Any:
+        offices.append(AgentOffice(*args))
+        return offices[-1]
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(run_agent, "AgentOffice", office)
+        llm = FakeLLMClient(lambda *_: FITS)
+        (result,) = await evaluate_agent(
+            cases, lambda _: Meddling(llm, MODEL, Limit(max_usd=1.0)), concurrency=1
+        )
+    assert result.got == "error" and result.changed_without_approval
 
 
 async def test_a_failed_call_is_an_error_with_its_reason_and_never_a_plan() -> None:
