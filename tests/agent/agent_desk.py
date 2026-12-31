@@ -20,7 +20,7 @@ from jml_mcp.server import build_server
 
 from ..execution_desk import BOSS, JOINER, LEAVER, ExecutionDesk
 from ..fakes import FakeLLMClient
-from ..planning import make_approvals
+from ..planning import MATRIX, make_approvals
 
 FITS = TicketReading(other_topic=False, contradicts=())
 OTHER_TOPIC = TicketReading(other_topic=True, contradicts=())
@@ -54,7 +54,7 @@ class AgentDesk(ExecutionDesk):
         """One run as a new process would do it: nothing is kept but the file."""
         async with (
             Client(self.app()) as client,
-            open_agent(self._watched(client), self.llm, self.file) as agent,
+            open_agent(self._watched(client), self.llm, self.file, MATRIX) as agent,
         ):
             return await agent.run("HR-1")
 

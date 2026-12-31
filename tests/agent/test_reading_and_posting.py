@@ -17,6 +17,7 @@ from jml_mcp.core.interfaces.llm import LLMError
 from jml_mcp.infrastructure.agent_container import open_agent
 
 from ..execution_desk import LEAVER, TICKET_TEXT
+from ..planning import MATRIX
 from .agent_desk import FITS, OTHER_TOPIC, AgentDesk
 
 ROLE = TicketReading(other_topic=False, contradicts=(FormField.ROLE,))
@@ -138,7 +139,7 @@ async def test_a_form_completed_while_the_agent_asks_is_planned(tmp_path: Path) 
 async def test_only_a_ticket_key_gets_into_the_file(tmp_path: Path, key: str) -> None:
     desk = AgentDesk(tmp_path)
     async with Client(desk.app()) as client:
-        async with open_agent(McpRequestServer(client), desk.llm, desk.file) as agent:
+        async with open_agent(McpRequestServer(client), desk.llm, desk.file, MATRIX) as agent:
             with pytest.raises(ValueError, match="not a valid issue key"):
                 await agent.run(key)
 

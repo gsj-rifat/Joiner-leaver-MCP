@@ -20,6 +20,7 @@ from jml_mcp.core.entities.reading import TicketReading
 from jml_mcp.infrastructure.agent_container import open_agent
 
 from ..fakes import FakeLLMClient
+from ..planning import MATRIX
 
 DIED = 77
 
@@ -38,9 +39,10 @@ class DyingServer(McpRequestServer):
 async def main() -> None:
     _, url, file, _, _, answer = sys.argv
     reading = TicketReading.model_validate_json(answer)
+    model = FakeLLMClient(lambda *_: reading)
     async with (
         Client(url) as client,
-        open_agent(DyingServer(client), FakeLLMClient(lambda *_: reading), Path(file)) as agent,
+        open_agent(DyingServer(client), model, Path(file), MATRIX) as agent,
     ):
         await agent.run("HR-1")
 
