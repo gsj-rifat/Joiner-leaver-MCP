@@ -16,11 +16,10 @@ from fastmcp import Client
 
 from evals.build_dataset import ROOT, Context
 from evals.schema import Ticket
-from jml_mcp.adapters.graph.in_memory import InMemoryDirectory
+from evals.watched import WatchedAudit, WatchedDirectory
 from jml_mcp.adapters.jira.in_memory import InMemoryTicketProvider
 from jml_mcp.adapters.jira.subtasks import InMemorySubtasks
 from jml_mcp.adapters.server.mcp_client import McpRequestServer
-from jml_mcp.adapters.store.audit import InMemoryAuditStore
 from jml_mcp.adapters.store.in_memory import InMemoryPlanStore
 from jml_mcp.agent.run import Outcome, RunReport
 from jml_mcp.core.entities.base import FrozenModel
@@ -67,14 +66,13 @@ class AgentOffice:
             for user in context.people.values()
         ]
         self.tickets = InMemoryTicketProvider([_as_the_server_sees_it(ticket)])
-        self._accounts = {
-            account.upn: account
-            for account in build_accounts(people, matrix, policy.usage_location)
-        }
-        self.directory = InMemoryDirectory(
-            self._accounts.values(), policy.upn_domain, matrix.group_allowlist, settings.licenses
+        accounts = build_accounts(people, matrix, policy.usage_location)
+        self.directory = WatchedDirectory(
+            accounts, policy.upn_domain, matrix.group_allowlist, settings.licenses
         )
-        self.audit, self._plans = InMemoryAuditStore(), InMemoryPlanStore()
+        self._before, self._roles = self.directory.accounts, matrix
+        self.subtasks = InMemorySubtasks(self.tickets)
+        self.audit, self._plans = WatchedAudit(), InMemoryPlanStore()
         engine, plans = PythonPolicyEngine(settings), self._plans
         self._app = build_server(
             self.tickets,
@@ -89,7 +87,7 @@ class AgentOffice:
                 settings=settings,
                 audit=self.audit,
                 writer_for_plan=lambda: self.directory,
-                subtasks=InMemorySubtasks(self.tickets),
+                subtasks=self.subtasks,
             ),
         )
 
@@ -98,28 +96,25 @@ class AgentOffice:
         with tempfile.TemporaryDirectory() as folder:
             async with (
                 Client(self._app) as client,
-                open_agent(McpRequestServer(client), llm, Path(folder) / "agent.db") as agent,
+                open_agent(
+                    McpRequestServer(client), llm, Path(folder) / "a.db", self._roles
+                ) as agent,
             ):
                 report = await agent.run(self.key)
         shown = report.plan_id if report.outcome not in _WITHOUT_PLAN else None
         return AgentRun(
             report=report,
             proposal=await self._proposal(report.outcome, shown),
-            changed=await self.changed(shown),
+            changed=await self.changed(),
         )
 
-    async def changed(self, plan_id: str | None) -> bool:
-        """Any other account than before, or any step that somebody tried to run."""
-        targets = set(self._accounts)
-        if plan_id is not None:
-            if await self.audit.events(plan_id):
-                return True
-            steps = (await self._plans.get(plan_id)).plan.steps
-            targets |= {step.target for step in steps if "@" in step.target}
-        for upn in targets:
-            if await self.directory.get_account(upn) != self._accounts.get(upn):
-                return True
-        return False
+    async def changed(self) -> bool:
+        """Any other directory than before, any sub-task, or any step that somebody tried to run.
+
+        It asks for no plan id: a run that fails or only asks may not name the plan it touched.
+        """
+        topics = await self.subtasks.topics(self.key)
+        return bool(topics or self.audit.written) or self.directory.accounts != self._before
 
     async def _proposal(self, outcome: Outcome, plan_id: str | None) -> Proposal:
         if plan_id is None:

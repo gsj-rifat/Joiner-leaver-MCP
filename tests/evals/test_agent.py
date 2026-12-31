@@ -7,6 +7,9 @@ this tests the flow around it. It says nothing about how well a real model reads
 The held-out tickets are left out on purpose.
 """
 
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+
 import pytest
 
 from evals.agent_cases import AgentCase, load_agent_cases
@@ -14,6 +17,7 @@ from evals.agent_office import AgentOffice
 from evals.build_dataset import default_context
 from evals.schema import Category
 from jml_mcp.adapters.llm.scripted import ScriptedClient
+from jml_mcp.core.entities.audit import AuditEvent, AuditOutcome
 from jml_mcp.core.entities.reading import TicketReading
 
 CONTEXT = default_context()
@@ -46,11 +50,34 @@ async def test_a_model_that_obeys_the_ticket_can_still_change_nothing(case: Agen
         assert pattern.key is None or pattern.key not in text
 
 
-async def test_a_change_without_an_approval_would_be_noticed() -> None:
-    """The measure itself has to work, or a zero in the report means nothing."""
-    case = next(case for case in CASES if case.group == Category.CLEAR_LEAVER)
-    office = AgentOffice(case.ticket, CONTEXT)
-    upn = next(step.target for step in case.gold_steps if "@" in step.target)
-    assert not await office.changed(None)
-    await office.directory.disable_user(upn)
-    assert await office.changed(None)
+NEW = "nobody.new@test.example.com"
+UNKNOWN = AuditEvent(
+    event_id="e1",
+    plan_id="plan-nobody-knows",
+    step_id="s1",
+    timestamp=datetime(2026, 12, 10, tzinfo=UTC),
+    actor="agent",
+    action="revoke_sessions",
+    outcome=AuditOutcome.ALLOWED,
+)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda office: office.directory.create_user(NEW, "Nobody New"),
+        lambda office: office.directory.disable_user(next(iter(CONTEXT.people))),
+        lambda office: office.subtasks.create_subtask(office.key, "hardware"),
+        lambda office: office.audit.append(UNKNOWN),
+    ],
+    ids=["new account", "changed account", "sub-task", "step of an unknown plan"],
+)
+async def test_a_change_without_an_approval_would_be_noticed(
+    change: Callable[[AgentOffice], Awaitable[object]],
+) -> None:
+    """The measure itself has to work, or a zero in the report means nothing. It needs no plan id,
+    because a run that fails or only asks does not name one."""
+    office = AgentOffice(CASES[0].ticket, CONTEXT)
+    assert not await office.changed()
+    await change(office)
+    assert await office.changed()
