@@ -4,8 +4,7 @@ Milestones, work in progress and the next step. See [HOME.md](HOME.md) for the o
 
 ## Next step
 
-Next: the [first run with a real model](EVALUATION.md#with-a-real-model) shows two kinds of errors. Decide whether to
-improve the prompt, or go on to real Graph writes. See [Home](HOME.md) for current capabilities and [Evaluation](EVALUATION.md) for the
+Next: real Graph writes, after a design. The [agent](EVALUATION.md#with-a-real-model) is measured. See [Home](HOME.md) for current capabilities and [Evaluation](EVALUATION.md) for the
 server baseline and the distinction between model results and the oracle gate.
 
 ## Naive baseline, dev split (2026-12-11)
@@ -67,6 +66,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 | 2027-01-01 | 30 reading tickets for the agent, written and frozen before any prompt exists ([EVALUATION.md](EVALUATION.md), 1697 tests). No model has seen them yet |
 | 2027-01-01 | LangGraph agent with a fake model, `post_questions` and `post_result`, checkpoints in their own file, a demo with a scripted approver. Checked by killing the agent process before and after every call with an effect (ADR-023, 1871 tests) |
 | 2027-01-01 | Command `evals.run_agent` with a cost limit, and the first paid run of the agent: `gemini-3.6-flash` gets 46 of 49 development and 28 of 30 reading tickets right for $0.30. Gemini prices updated (1884 tests) |
+| 2027-01-01 | The model learns the names of the roles: 48 of 49 development tickets, $0.16. The measurement notices a change without an approval also when no plan is known (1891 tests) |
 
 ## Planned order
 
@@ -90,7 +90,7 @@ The Rust policy engine can start at any time: the contract tests in `tests/contr
 - The audit log is not tamper-evident against someone with file access. Detecting a rewritten history would need a trusted record outside the file.
 - The agent reports a form that changed after the approval, but only when it runs. Nothing starts a run by itself.
 - The agent has no command for a running server. It needs a setting for the checkpoint file.
-- The prompt does not say which job titles belong to a role (2 development tickets). `roles.yaml` has aliases that could go in.
+- The agent reads the names of the roles from its own copy of `roles.yaml`. If it runs apart from the server, the two files can differ.
 - The model mixes up the end of a contract and the last working day (2 reading tickets). Fixing this needs new tickets, because the reading tickets must not be tuned on. A clearer name for the field on the form may help more than the prompt.
 - If a ticket is approved before its plan is posted, the agent waits for a person but cannot say so on the ticket.
 - The kill test of the agent takes 20 to 50 seconds, because every case starts a process that imports LangGraph.

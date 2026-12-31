@@ -31,12 +31,13 @@ Use `http://127.0.0.1:8000/mcp` locally only. There is no client authentication.
   approval checks, one-step execution, audit history, and questions and results on the ticket. Memory is the default. `DATABASE_PATH`
   persists plans, step states and events, not the fake ticket history or directory.
 - **Agent:** a [fixed LangGraph flow](ARCHITECTURE.md#agent-workflow) that plans, asks, waits, executes and
-  reports, with its own checkpoint file. With `gemini-3.6-flash` it got [46 of 49 development and 28 of 30
-  reading tickets](EVALUATION.md#with-a-real-model) right. There is no command yet that runs it against a running server.
+  reports, with its own checkpoint file. With `gemini-3.6-flash` it got [48 of 49 development tickets](EVALUATION.md#second-prompt-with-the-names-of-the-roles) right, and
+  28 of 30 reading tickets with an earlier prompt. There is no command yet that runs it against a running server.
 - **Simulated:** Jira and Entra ID. The standalone server can post a plan but cannot grant approval.
   Tests and the demo play the human approver. A joiner account starts disabled. Leaver cutoffs restrict
   eligibility; no background job runs steps.
-- **Next:** decide how to handle the errors of that run, or start on real Microsoft Graph writes.
+- **Next:** real Microsoft Graph writes. The one known weak point of the model is the end of a contract
+  against the last working day, which needs new tickets first.
 - **Later:** authenticated clients, rate limits, real Jira and Microsoft Graph adapters, verification,
   rollback, tracing and hosting. See [deployment prerequisites](OPERATIONS.md#before-any-hosted-deployment).
 
