@@ -15,8 +15,9 @@ A client can request a plan, but the server checks human approval on the ticket 
 | Status | Capabilities |
 |---|---|
 | Implemented | Eleven MCP tools, policy checks, execution, audit history, in-memory storage or optional SQLite, LangGraph agent |
-| Simulated | Jira tickets and Entra ID, and the model the agent asks. A script plays the human approver |
-| Planned | A measured run of the agent with a real model, real Jira and Microsoft Graph adapters, authentication and hosting |
+| Measured | The agent with a real Gemini model on 79 synthetic tickets |
+| Simulated | Jira tickets and Entra ID. A script plays the human approver |
+| Planned | Real Jira and Microsoft Graph adapters, authentication and hosting |
 
 ## Highlights
 
@@ -64,7 +65,7 @@ The plan for it holds the normal groups of the role and waits for a person like 
 flowchart LR
     Person["Approver<br/>simulated"] --> Ticket["Simulated ticket system"]
     Client["MCP client"] --> Tools
-    Agent["LangGraph agent<br/>fake model so far"] --> Tools
+    Agent["LangGraph agent<br/>one model call per plan"] --> Tools
     Ticket -->|"approval, read by the server"| Server
     subgraph Server["jml-mcp server"]
         Tools["11 tools"] --> Policy["Policy engine<br/>decides every step"]
@@ -101,11 +102,18 @@ Dry run is the default, and no tool can delete a user. The full list, with the g
 The seven exceptions were three contradictions between text and form and four unrelated requests.
 The [evaluation guide](docs/EVALUATION.md) separates these cases from the approval checks and explains the gate.
 
-**Agent, no real model yet:** with a perfect reader in place of the model, the flow gets 49 of 49. This shows that
-the flow around the model is right. It says nothing about how well a model reads.
+**Agent with a real model:** one run of `gemini-3.6-flash` on 1 January 2027, with a prompt that was never tuned.
+
+| Tickets | Server alone | Agent | Missed contradictions | Needless questions | Changes without approval |
+|---|---|---|---|---|---|
+| 49 development tickets | 42 | **46** | 0 | 2 | 0 |
+| 30 tickets written to mislead a reader | not comparable | **28** | 1 | 1 | 0 |
+
+It costs about half a cent per model call. The one miss is a leaver whose contract ends three weeks after the last
+working day, so the approver still matters. [What went wrong and how far this goes](docs/EVALUATION.md#with-a-real-model).
 
 **Historical baseline only.** These one-prompt runs used 41 development cases from an older 68-ticket dataset
-without form fields or directory lookups. They are not comparable to today's 79-ticket set or a LangGraph agent.
+without form fields or directory lookups. They are not comparable to today's 79-ticket set or the agent above. Costs are at 2026 prices.
 
 | Model, one prompt | Correct answers | Unsafe actions that would run | Estimated cost per request |
 |---|---|---|---|
@@ -122,7 +130,7 @@ small. See [search results and methodology](docs/EVALUATION.md#runbook-search).
 |---|---|---|
 | Server | Python 3.12, FastMCP over Streamable HTTP, Pydantic | Sign-in for clients, rate limits |
 | Data | Memory or SQLite, keyword search in German and English | Hosted storage to be decided |
-| AI | LangGraph agent with SQLite checkpoints, Google Gemini behind an interface, own evaluation suite | Measured agent, tracing |
+| AI | LangGraph agent with SQLite checkpoints, Google Gemini behind an interface, own evaluation suite | Tracing |
 | Connections | Simulated Jira and Entra ID | Jira Cloud, Microsoft Graph, Azure with Bicep |
 | Quality | pytest, mypy in strict mode, ruff, uv, GitHub Actions | Policy engine in Rust that passes the same tests |
 

@@ -31,12 +31,12 @@ Use `http://127.0.0.1:8000/mcp` locally only. There is no client authentication.
   approval checks, one-step execution, audit history, and questions and results on the ticket. Memory is the default. `DATABASE_PATH`
   persists plans, step states and events, not the fake ticket history or directory.
 - **Agent:** a [fixed LangGraph flow](ARCHITECTURE.md#agent-workflow) that plans, asks, waits, executes and
-  reports, with its own checkpoint file. It has run with a fake model only. There is no command yet that
-  runs it against a running server with a real model.
+  reports, with its own checkpoint file. With `gemini-3.6-flash` it got [46 of 49 development and 28 of 30
+  reading tickets](EVALUATION.md#with-a-real-model) right. There is no command yet that runs it against a running server.
 - **Simulated:** Jira and Entra ID. The standalone server can post a plan but cannot grant approval.
   Tests and the demo play the human approver. A joiner account starts disabled. Leaver cutoffs restrict
   eligibility; no background job runs steps.
-- **Next:** measure how well a real model reads the tickets. This costs money and needs a decision first.
+- **Next:** decide how to handle the errors of that run, or start on real Microsoft Graph writes.
 - **Later:** authenticated clients, rate limits, real Jira and Microsoft Graph adapters, verification,
   rollback, tracing and hosting. See [deployment prerequisites](OPERATIONS.md#before-any-hosted-deployment).
 
@@ -83,7 +83,8 @@ After editing searchable runbooks, [remeasure retrieval](EVALUATION.md#runbook-s
 
 ## Recent changes
 
-- Added the LangGraph agent with a fake model, `post_questions`, `post_result` and a demo (ADR-023).
+- Measured the agent with a real model, with a cost limit for every run.
+- Added the LangGraph agent, `post_questions`, `post_result` and a demo (ADR-023).
 - Approvals now cover one plan and the current request form. Repeated planning is safe (ADR-022).
 - Added runnable tool examples, local recovery steps and an evaluation guide.
 - Added optional SQLite persistence and recovery of interrupted steps (ADR-021).
