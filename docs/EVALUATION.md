@@ -165,7 +165,8 @@ loses two that were right before.
 What went wrong:
 
 - **Job titles, 2 development tickets.** The text says controlling or account manager, the form says
-  accounting or sales. That fits in this company, but the prompt does not say which titles belong to a role.
+  accounting or sales. That fits in this company, but the first prompt did not say what the roles are called.
+  Fixed by the [second prompt](#second-prompt-with-the-names-of-the-roles).
 - **Delete an account, 1 development ticket.** The agent asked for the request type instead of saying that the
   ticket is about something else. No plan either way.
 - **End of contract and last working day, 2 reading tickets.** The model took the end of the contract for the last
@@ -175,6 +176,24 @@ What went wrong:
 How far this goes: one model, one run, synthetic tickets, labels by one author. With 30 tickets one answer is three
 points. The last point was found on the reading tickets, so a prompt that is changed because of it can no longer be
 scored on them. It needs new tickets.
+
+### Second prompt, with the names of the roles
+
+The prompt now lists the other names of each role from `config/roles.yaml`. It does not tell the model any group,
+licence or hardware. Same model, same day, one run on the development tickets
+([report](../evals/results/agent-dev-role-names.json), prompt `63335993874a`):
+
+| 49 development tickets | First prompt | With role names |
+|---|---:|---:|
+| Right decision | 46 | **48** |
+| Missed | 0 | 0 |
+| False alarm | 2 | 0 |
+| Changes without an approval | 0 | 0 |
+| Cost of the run | $0.147 | $0.159 |
+
+Both job-title tickets are right now, and no other answer changed. The delete request is still wrong. The prompt was
+improved with these tickets, so 48 is an optimistic number. The reading tickets were **not** run again: their
+28 of 30 belongs to the first prompt. The held-out tickets are still unused.
 
 ### Run it again
 
@@ -189,6 +208,8 @@ uv run python -m evals.run_agent --reader gemini --set dev --max-usd 0.30 --out 
   slightly. A model without a price in [pricing.py](../evals/pricing.py) is refused.
 - After three failed calls in a row the run stops. Tickets that were not sent are reported as skipped.
 - The report holds the answer of the model for each ticket, the hash of the prompt and no ticket text.
+- A ticket counts as right if the decision is right. A question about the **wrong field** still counts, so always read
+  `wrong_fields` next to the score. It was 0 in all runs so far. Only the reading tickets name the right fields.
 - The command exits 1 if anything changed without an approval. It does **not** fail on a wrong answer.
 
 Use development data for iteration. Reserve `--split heldout` for a single final model or retrieval

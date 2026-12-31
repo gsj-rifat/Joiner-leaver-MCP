@@ -252,6 +252,7 @@ See [HOME.md](HOME.md) for the overview.
 - **Consequences:**
   - There is no command yet that runs the agent against a running server.
   - **Measured on 2027-01-01** with `gemini-3.6-flash` and the untuned first prompt: 46 of 49 development and 28 of 30 reading tickets, no change without an approval, $0.30 for 65 calls ([EVALUATION.md](EVALUATION.md#with-a-real-model)). The reading check is worth its price: the server alone gets 42 of 49.
+  - **Second prompt, same day:** the agent gets the names of the roles, and nothing about groups or licences. 48 of 49 development tickets. It reads them from the same `roles.yaml` as the server, so the two have to be deployed together.
   - A missed contradiction still reaches the approver, and a false one costs a needless question.
   - A finished ticket is never started again by the agent, also not after a switch from dry run to live.
   - Two agents on one ticket can still post a comment twice, but not run a step twice.
