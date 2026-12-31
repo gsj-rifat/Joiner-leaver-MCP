@@ -69,7 +69,7 @@ flowchart TD
     Pause -->|next run| Show
 ```
 
-- **The model** sees the summary, the description and the form, and returns a `TicketReading`: whether the ticket is about
+- **The model** sees the summary, the description, the form and what the roles are called, and returns a `TicketReading`: whether the ticket is about
   something else, and which form fields the text contradicts. It cannot return a name, role, step or any other text.
   If it fails or names a blank field, the run stops and nothing is posted.
 - **One run** ends with a `RunReport`: `finished`, `asked`, `other_topic`, or `waiting` for `approval`, `time` (with the moment)

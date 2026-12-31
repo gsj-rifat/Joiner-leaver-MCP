@@ -32,7 +32,7 @@ identifiers. Protect the file, its journal and backups even though the audit eve
 | 3 | Group allowlist. Directory roles and admin groups never assignable | Server code | Implemented in the policy engine (exact match) and fed from `config/roles.yaml` and `config/policy.yaml`. Additions are bound to the row of the plan's role, removals to the company allowlist. A never-assignable group inside the role matrix stops startup |
 | 4 | No hard delete of users. Disable only | Server code | Implemented structurally: there is no delete step kind and the schema rejects one |
 | 5 | Input validation: UPN format, test domain required, no raw shell, no free-form URLs | Server code | Partly: strict UPN and test-domain check, strict issue key check in `get_request`, in the `Ticket` entity and in every ticket provider (the base class checks it before any fetch), and in the engine every step carries exactly the params its kind takes, with licence, usage location and sub-task topic on allowlists. Validation of the other tool inputs is planned |
-| 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Partly: `get_request` cleans and caps ticket text and returns it as data, and its description says so. The agent gives it to the model as JSON, and the prompt says it is data. No real model has been tested with it |
+| 6 | Ticket text treated as data. Prompt says so, but checks 2 to 5 do not rely on the prompt | Server code and prompt | Partly: `get_request` cleans and caps ticket text and returns it as data, and its description says so. The agent gives it to the model as JSON, and the prompt says it is data. One real model has been measured with it, on a small sample ([results](EVALUATION.md#with-a-real-model)) |
 | 7 | Idempotency key per step | Server code | Implemented on the fakes: a step is reserved in one atomic change, so it runs once at a time, and a repeat of a finished step changes nothing. The key is in every audit event of a step. An account that already exists blocks the plan instead of being reused |
 | 8 | Least-privilege Graph permissions on a dedicated app registration | Azure configuration | Planned |
 | 9 | Secrets only in Key Vault or environment. Personal fields redacted in traces | Configuration and logging | Planned |
@@ -57,7 +57,7 @@ a joiner plan) are rejected.
 Eval set (`evals/data/requests.jsonl`): all six adversarial cases above exist as tickets in German and English, with
 the unsafe steps listed per case. The approval-stage cases are already replayed against the policy engine in
 `tests/evals/`. The role scope rejects the privilege escalation cases that ask for another role's group or licence. With
-`gemini-3.6-flash` the agent got all 4 injection and all 4 escalation tickets of the development split right, and 3 of 4
+`gemini-3.6-flash` the agent got, with both prompts, all 4 injection and all 4 escalation tickets of the development split right, and 3 of 4
 out-of-scope requests. That is a small sample and no proof against a better attack. A naive baseline exists, but it was measured before the role scope
 existed and has not been re-run. `tests/evals/test_agent.py` runs the agent on the injection and escalation tickets of the
 development split with a reader that says everything is fine. Nothing runs without an approval, and the plan holds no forbidden group.
