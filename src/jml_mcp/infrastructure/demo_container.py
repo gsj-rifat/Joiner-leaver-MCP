@@ -10,6 +10,7 @@ from fastmcp import FastMCP
 
 from jml_mcp.adapters.files.yaml_config import load_tickets
 from jml_mcp.adapters.jira.in_memory import InMemoryTicketProvider
+from jml_mcp.core.entities.config import RoleMatrix
 from jml_mcp.core.interfaces.directory import DirectoryReader
 from jml_mcp.infrastructure.config import Settings
 from jml_mcp.infrastructure.container import (
@@ -39,6 +40,7 @@ class DemoOffice:
     tickets: InMemoryTicketProvider  # the demo plays the people who use it
     directory: DirectoryReader
     clock: DemoClock
+    roles: RoleMatrix
 
 
 def build_office(clock: DemoClock, *, dry_run: bool) -> DemoOffice:
@@ -57,4 +59,4 @@ def build_office(clock: DemoClock, *, dry_run: bool) -> DemoOffice:
         build_retriever(settings.runbook_dir),
         execution,
     )
-    return DemoOffice(app, tickets, directory.reader, clock)
+    return DemoOffice(app, tickets, directory.reader, clock, planning.matrix)

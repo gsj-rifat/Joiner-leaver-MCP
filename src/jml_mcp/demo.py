@@ -45,7 +45,9 @@ class Demo:
         _say(f"\n[{self.office.clock.now:%Y-%m-%d %H:%M}] The agent runs for {key}.")
         async with (
             Client(self.office.app) as client,
-            open_agent(McpRequestServer(client), self.model, self.checkpoints) as agent,
+            open_agent(
+                McpRequestServer(client), self.model, self.checkpoints, self.office.roles
+            ) as agent,
         ):
             report = await agent.run(key)
         comments = self.office.tickets.comments(key)
