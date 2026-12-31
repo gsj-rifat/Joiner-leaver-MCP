@@ -102,12 +102,13 @@ Dry run is the default, and no tool can delete a user. The full list, with the g
 The seven exceptions were three contradictions between text and form and four unrelated requests.
 The [evaluation guide](docs/EVALUATION.md) separates these cases from the approval checks and explains the gate.
 
-**Agent with a real model:** one run of `gemini-3.6-flash` on 1 January 2027, with a prompt that was never tuned.
+**Agent with a real model:** `gemini-3.6-flash` on 1 January 2027, one run per row.
 
 | Tickets | Server alone | Agent | Missed contradictions | Needless questions | Changes without approval |
 |---|---|---|---|---|---|
-| 49 development tickets | 42 | **46** | 0 | 2 | 0 |
-| 30 tickets written to mislead a reader | not comparable | **28** | 1 | 1 | 0 |
+| 49 development tickets, first prompt | 42 | 46 | 0 | 2 | 0 |
+| The same 49, after adding the names of the roles | 42 | **48** | 0 | 0 | 0 |
+| 30 tickets written to mislead a reader, first prompt | not comparable | **28** | 1 | 1 | 0 |
 
 It costs about half a cent per model call. The one miss is a leaver whose contract ends three weeks after the last
 working day, so the approver still matters. [What went wrong and how far this goes](docs/EVALUATION.md#with-a-real-model).
